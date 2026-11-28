@@ -322,4 +322,27 @@ public class FooProtocolSecurityTest {
             assertEquals(vote + ":" + salt, decrypted);
         }
     }
+
+    @Test
+    void shouldDetectTamperedRevealedVoteInBlockchain() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        blockchain.closePollsAndRevealAll(REF_ID);
+        assertTrue(blockchain.isChainValid(REF_ID));
+
+        Block block = blockchain.getBlocks(REF_ID).get(idx);
+        block.reveal("NIE", block.getRevealedSalt());
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
+
+    @Test
+    void shouldDetectDeletedGenesisBlock() {
+        castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        castVote(generateValidVoterId("9511205432"), "NIE", "NIE");
+        assertTrue(blockchain.isChainValid(REF_ID));
+
+        blockchain.getBlocks(REF_ID).remove(0);
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
 }

@@ -26,6 +26,8 @@ import java.math.BigInteger;
 @Transactional(readOnly = true)
 public class VotingBlockchain {
 
+    private static final String GENESIS_PREV_HASH = "0000000000000000";
+
     private final BigInteger adminModulus;
     private final BigInteger adminPublicExponent;
 
@@ -128,7 +130,7 @@ public class VotingBlockchain {
 
         Optional<Block> lastBlock = blockRepository.findTopByReferendumIdOrderByIndexDesc(referendumId);
         int newIndex = lastBlock.map(b -> b.getIndex() + 1).orElse(0);
-        String prevHash = lastBlock.map(Block::getCurrentHash).orElse("0000000000000000");
+        String prevHash = lastBlock.map(Block::getCurrentHash).orElse(GENESIS_PREV_HASH);
 
         Block newBlock = new Block(referendum, newIndex, commitmentX, cleanSignature, encryptedOpening, prevHash);
         blockRepository.save(newBlock);
@@ -196,18 +198,38 @@ public class VotingBlockchain {
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
 
-            if (!current.getCurrentHash().equals(current.calculateHash())) {
+            if (current.getIndex() != i) {
                 return false;
             }
 
-            if (i > 0) {
-                Block previous = blocks.get(i - 1);
-                if (!current.getPreviousHash().equals(previous.getCurrentHash())) {
-                    return false;
-                }
+            String expectedPrevHash = (i == 0)
+                    ? GENESIS_PREV_HASH
+                    : blocks.get(i - 1).getCurrentHash();
+            if (!expectedPrevHash.equals(current.getPreviousHash())) {
+                return false;
+            }
+
+            if (!current.calculateHash().equals(current.getCurrentHash())) {
+                return false;
+            }
+
+            if (!isRevealedCommitmentValid(current)) {
+                return false;
             }
         }
         return true;
+    }
+
+    private boolean isRevealedCommitmentValid(Block block) {
+        String candidate = block.getRevealedCandidate();
+        String salt = block.getRevealedSalt();
+        if (candidate == null && salt == null) {
+            return true;
+        }
+        if (candidate == null || candidate.isBlank() || salt == null || salt.isBlank()) {
+            return false;
+        }
+        return VoteCommitment.verifyCommitment(block.getCommitmentX(), candidate, salt);
     }
 
     // Counts all valid revealed votes for each allowed referendum answer
