@@ -1,0 +1,253 @@
+package ereferendum;
+
+import ereferendum.config.SecurityConfig;
+import ereferendum.controller.ReferendumController;
+import ereferendum.dto.ReferendumDetailsResponse;
+import ereferendum.exception.GlobalExceptionHandler;
+import ereferendum.model.Referendum;
+import ereferendum.service.ElectionAdmin;
+import ereferendum.service.VotingBlockchain;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigInteger;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ReferendumController.class)
+@Import({SecurityConfig.class, GlobalExceptionHandler.class})
+class ReferendumControllerWebMvcTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private ElectionAdmin admin;
+
+    @MockitoBean
+    private VotingBlockchain blockchain;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    private Jwt mockJwt(String tokenValue, String subject, String... roles) {
+        Jwt jwt = Jwt.withTokenValue(tokenValue)
+                .header("alg", "none")
+                .subject(subject)
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(300))
+                .claim("realm_access", Map.of("roles", List.of(roles)))
+                .build();
+        when(jwtDecoder.decode(tokenValue)).thenReturn(jwt);
+        return jwt;
+    }
+
+    @Test
+    void shouldAllowPublicAccessToListReferendums() throws Exception {
+        Referendum ref = new Referendum("Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"));
+        when(blockchain.getAllReferendums()).thenReturn(List.of(ref));
+
+        mockMvc.perform(get("/api/referendums"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Referendum 2026"))
+                .andExpect(jsonPath("$[0].pollsOpen").value(true))
+                .andExpect(jsonPath("$[0].allowedAnswers[0]").value("TAK"));
+    }
+
+    @Test
+    void shouldAllowAnonymousBallotSubmission() throws Exception {
+        when(blockchain.submitBallot(eq(1L), eq(BigInteger.valueOf(111)), eq(BigInteger.valueOf(222)), eq(BigInteger.valueOf(333))))
+                .thenReturn(0);
+
+        mockMvc.perform(post("/api/referendums/1/ballots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "commitmentX": "111",
+                                  "cleanSignature": "222",
+                                  "encryptedOpening": "333"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.blockIndex").value(0));
+    }
+
+    @Test
+    void shouldRejectCreatingReferendumWithoutToken() throws Exception {
+        mockMvc.perform(post("/api/referendums")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Test",
+                                  "question": "Question?",
+                                  "allowedAnswers": ["TAK", "NIE"]
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldRejectCreatingReferendumForVoterRole() throws Exception {
+        mockJwt("voter-token", "voter-1", "VOTER");
+
+        mockMvc.perform(post("/api/referendums")
+                        .header("Authorization", "Bearer voter-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Test",
+                                  "question": "Question?",
+                                  "allowedAnswers": ["TAK", "NIE"]
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowAdminToCreateReferendum() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        Referendum created = new Referendum("Test", "Question?", List.of("TAK", "NIE"));
+        when(blockchain.createReferendum("Test", "Question?", List.of("TAK", "NIE"))).thenReturn(created);
+
+        mockMvc.perform(post("/api/referendums")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Test",
+                                  "question": "Question?",
+                                  "allowedAnswers": ["TAK", "NIE"]
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("Test"))
+                .andExpect(jsonPath("$.question").value("Question?"));
+    }
+
+    @Test
+    void shouldAllowVoterToAuthorizeAndUseJwtSubjectAsVoterId() throws Exception {
+        mockJwt("voter-token", "voter-42", "VOTER");
+        when(admin.authorizeAndSign(1L, "voter-42", BigInteger.valueOf(98765)))
+                .thenReturn(BigInteger.valueOf(54321));
+
+        mockMvc.perform(post("/api/referendums/1/authorize")
+                        .header("Authorization", "Bearer voter-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "blindedMessage": "98765"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blindSignature").value("54321"));
+
+        verify(admin).authorizeAndSign(1L, "voter-42", BigInteger.valueOf(98765));
+    }
+
+    @Test
+    void shouldRejectAuthorizeForAdminWithoutVoterRole() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+
+        mockMvc.perform(post("/api/referendums/1/authorize")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "blindedMessage": "98765"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldReturn400WithFieldErrorsWhenValidationFails() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+
+        mockMvc.perform(post("/api/referendums")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "",
+                                  "question": "Question?",
+                                  "allowedAnswers": ["ONLY_ONE"]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"))
+                .andExpect(jsonPath("$.details.title").exists())
+                .andExpect(jsonPath("$.details.allowedAnswers").exists());
+    }
+
+    @Test
+    void shouldReturn400WhenBallotContainsNonNumericValues() throws Exception {
+        mockMvc.perform(post("/api/referendums/1/ballots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "commitmentX": "not-a-number",
+                                  "cleanSignature": "222",
+                                  "encryptedOpening": "333"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.commitmentX").exists());
+    }
+
+    @Test
+    void shouldReturn404WhenReferendumNotFound() throws Exception {
+        when(blockchain.getReferendumDetails(999L))
+                .thenThrow(new NoSuchElementException("Referendum not found: 999"));
+
+        mockMvc.perform(get("/api/referendums/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Referendum not found: 999"));
+    }
+
+    @Test
+    void shouldReturn409WhenClosingAlreadyClosedReferendum() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        doThrow(new IllegalStateException("Polls are already closed"))
+                .when(blockchain).closePollsAndRevealAll(1L);
+
+        mockMvc.perform(post("/api/referendums/1/close")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Polls are already closed"));
+    }
+
+    @Test
+    void shouldAllowAdminToCloseReferendum() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        ReferendumDetailsResponse details = new ReferendumDetailsResponse(
+                1L, "Test", "Q?", false, List.of("TAK", "NIE"),
+                "1", "2", "3", "4", true, Map.of("TAK", 1, "NIE", 0), 0, List.of()
+        );
+        when(blockchain.getReferendumDetails(1L)).thenReturn(details);
+
+        mockMvc.perform(post("/api/referendums/1/close")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pollsOpen").value(false))
+                .andExpect(jsonPath("$.results.TAK").value(1));
+    }
+}
