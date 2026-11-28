@@ -3,6 +3,8 @@ package ereferendum.service;
 import ereferendum.crypto.BlindSignatureMath;
 import ereferendum.crypto.RsaKeys;
 import ereferendum.crypto.VoteCommitment;
+import ereferendum.dto.BlockDto;
+import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
 import ereferendum.repository.BlockRepository;
@@ -178,7 +180,10 @@ public class VotingBlockchain {
 
     // Audits the referendum's blockchain by recalculating each block's hash and verifying previousHash links
     public boolean isChainValid(Long referendumId) {
-        List<Block> blocks = getBlocks(referendumId);
+        return isChainValid(getBlocks(referendumId));
+    }
+
+    private boolean isChainValid(List<Block> blocks) {
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
 
@@ -198,9 +203,10 @@ public class VotingBlockchain {
 
     // Counts all valid revealed votes for each allowed referendum answer
     public Map<String, Integer> countVotes(Long referendumId) {
-        Referendum referendum = getReferendum(referendumId);
-        List<Block> blocks = getBlocks(referendumId);
+        return countVotes(getReferendum(referendumId), getBlocks(referendumId));
+    }
 
+    private Map<String, Integer> countVotes(Referendum referendum, List<Block> blocks) {
         Map<String, Integer> tally = new LinkedHashMap<>();
         for (String answer : referendum.getAllowedAnswers()) {
             tally.put(answer, 0);
@@ -217,12 +223,41 @@ public class VotingBlockchain {
 
     // Returns the total number of ballots marked as invalid during decryption
     public int countInvalidBallots(Long referendumId) {
+        return countInvalidBallots(getBlocks(referendumId));
+    }
+
+    private int countInvalidBallots(List<Block> blocks) {
         int invalidCount = 0;
-        for (Block b : getBlocks(referendumId)) {
+        for (Block b : blocks) {
             if (b.isInvalid()) {
                 invalidCount++;
             }
         }
         return invalidCount;
+    }
+
+    // Builds the full public state of a referendum in a single fetch of referendum and blocks
+    public ReferendumDetailsResponse getReferendumDetails(Long referendumId) {
+        Referendum referendum = getReferendum(referendumId);
+        List<Block> blocks = getBlocks(referendumId);
+        List<BlockDto> blockDtos = blocks.stream()
+                .map(BlockDto::from)
+                .toList();
+
+        return new ReferendumDetailsResponse(
+                referendum.getId(),
+                referendum.getTitle(),
+                referendum.getQuestion(),
+                referendum.isPollsOpen(),
+                List.copyOf(referendum.getAllowedAnswers()),
+                adminModulus.toString(),
+                adminPublicExponent.toString(),
+                tallyKeys.modulusN().toString(),
+                tallyKeys.publicExponentE().toString(),
+                isChainValid(blocks),
+                countVotes(referendum, blocks),
+                countInvalidBallots(blocks),
+                blockDtos
+        );
     }
 }
