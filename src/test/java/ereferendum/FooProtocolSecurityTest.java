@@ -356,4 +356,15 @@ public class FooProtocolSecurityTest {
         assertThrows(IllegalArgumentException.class,
                 () -> blockchain.createReferendum("Title", "Question?", List.of("TAK", " TAK ")));
     }
+
+    @Test
+    void shouldGenerateValidBlindingFactorsInFullRange() {
+        BigInteger modulus = admin.getModulusN();
+        for (int i = 0; i < 50; i++) {
+            BigInteger factor = BlindSignatureMath.generateBlindFactor(modulus);
+            assertTrue(factor.compareTo(BigInteger.ONE) > 0);
+            assertTrue(factor.compareTo(modulus) < 0);
+            assertEquals(BigInteger.ONE, factor.gcd(modulus));
+        }
+    }
 }

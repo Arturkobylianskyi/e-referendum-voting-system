@@ -13,11 +13,13 @@ public class BlindSignatureMath {
 
     private BlindSignatureMath(){};
 
-    // generates a random blinding factor 'b' such that 1 < b < N and gcd(b, N) == 1
-    public static BigInteger generateBlindFactor(BigInteger modulusN){
-        while(true){
-            BigInteger b = new BigInteger(modulusN.bitLength() -1, SECURE_RANDOM);
-            if(b.compareTo(BigInteger.ONE) > 0 && b.gcd(modulusN).equals(BigInteger.ONE)){
+    // Generates a uniformly random blinding factor 'b' in [2, N - 1] with gcd(b, N) == 1
+    public static BigInteger generateBlindFactor(BigInteger modulusN) {
+        while (true) {
+            BigInteger b = new BigInteger(modulusN.bitLength(), SECURE_RANDOM);
+            if (b.compareTo(BigInteger.ONE) > 0
+                    && b.compareTo(modulusN) < 0
+                    && b.gcd(modulusN).equals(BigInteger.ONE)) {
                 return b;
             }
         }
