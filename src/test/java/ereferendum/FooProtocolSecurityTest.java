@@ -307,4 +307,19 @@ public class FooProtocolSecurityTest {
         assertEquals(firstRun.publicExponentE(), secondRun.publicExponentE());
         assertEquals(firstRun.privateExponentD(), secondRun.privateExponentD());
     }
+
+    @Test
+    void shouldEncryptAndDecryptNonAsciiVotesCorrectly() {
+        RsaKeys keys = RsaKeys.generate();
+        for (String vote : List.of("Tak", "Nie", "Żółć")) {
+            String salt = VoteCommitment.generateSalt();
+            BigInteger encrypted = VoteCommitment.encryptOpening(
+                    vote, salt, keys.publicExponentE(), keys.modulusN()
+            );
+            String decrypted = VoteCommitment.decryptOpening(
+                    encrypted, keys.privateExponentD(), keys.modulusN()
+            );
+            assertEquals(vote + ":" + salt, decrypted);
+        }
+    }
 }

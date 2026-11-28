@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.util.HexFormat;
+import java.util.Arrays;
 
 /**
  * Cryptographic utility for creating and verifying salted SHA-256 vote commitments,
@@ -48,9 +49,13 @@ public class VoteCommitment {
     }
 
     // Decrypts the BigInteger back into "vote:salt": M = C^d mod N
-    public static String decryptOpening(BigInteger encryptedOpening, BigInteger tallyD, BigInteger tallyN){
+    public static String decryptOpening(BigInteger encryptedOpening, BigInteger tallyD, BigInteger tallyN) {
         BigInteger messageM = encryptedOpening.modPow(tallyD, tallyN);
-        return new String(messageM.toByteArray(), StandardCharsets.UTF_8);
+        byte[] bytes = messageM.toByteArray();
+        if (bytes.length > 1 && bytes[0] == 0) {
+            bytes = Arrays.copyOfRange(bytes, 1, bytes.length);
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
 
