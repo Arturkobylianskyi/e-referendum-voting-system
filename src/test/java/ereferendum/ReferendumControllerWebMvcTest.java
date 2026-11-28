@@ -29,7 +29,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -249,5 +251,23 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pollsOpen").value(false))
                 .andExpect(jsonPath("$.results.TAK").value(1));
+    }
+
+    @Test
+    void shouldDenyUnknownEndpointsByDefault() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+
+        mockMvc.perform(get("/api/unknown")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowCorsPreflightFromFrontendOrigin() throws Exception {
+        mockMvc.perform(options("/api/referendums")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
     }
 }
