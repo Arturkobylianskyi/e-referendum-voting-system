@@ -7,7 +7,9 @@ import ereferendum.model.VoterAuthorization;
 import ereferendum.repository.ReferendumRepository;
 import ereferendum.repository.VoteAuthorizationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.NoSuchElementException;
+
 
 import java.math.BigInteger;
 
@@ -36,7 +38,9 @@ public class ElectionAdmin {
         return keys.publicExponentE();
     }
 
+
     // Verifies that the voterID is present, confirms they haven't voted, and blind-signs their commitment.
+    @Transactional
     public BigInteger authorizeAndSign(Long referendumId, String voterId, BigInteger blindedMsg) throws SecurityException{
         if(voterId == null || voterId.isBlank()){
             throw new SecurityException("Rejected: Voter ID cannot be blank");

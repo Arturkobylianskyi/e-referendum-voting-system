@@ -39,6 +39,13 @@ public class FooProtocolSecurityTest {
 
         when(referendumRepository.save(any(Referendum.class))).thenAnswer(inv -> inv.getArgument(0));
         when(blockRepository.findByReferendumIdOrderByIndexAsc(REF_ID)).thenReturn(storedBlocks);
+
+        // NEW: імітуємо повернення останнього блоку (або empty, якщо список порожній)
+        when(blockRepository.findTopByReferendumIdOrderByIndexDesc(REF_ID))
+                .thenAnswer(inv -> storedBlocks.isEmpty()
+                        ? Optional.empty()
+                        : Optional.of(storedBlocks.get(storedBlocks.size() - 1)));
+
         when(blockRepository.existsByReferendumIdAndCommitmentX(eq(REF_ID), any()))
                 .thenAnswer(inv -> storedBlocks.stream().anyMatch(b -> b.getCommitmentX().equals(inv.getArgument(1))));
         when(blockRepository.save(any(Block.class))).thenAnswer(inv -> {
@@ -60,6 +67,9 @@ public class FooProtocolSecurityTest {
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
+
+        // NEW: імітуємо findByIdForUpdate так само, як findById
+        when(referendumRepository.findByIdForUpdate(REF_ID)).thenReturn(Optional.of(referendum));
     }
 
     // Helper valid voterId generator

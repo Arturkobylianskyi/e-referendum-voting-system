@@ -10,13 +10,11 @@ import ereferendum.model.Referendum;
 import ereferendum.repository.BlockRepository;
 import ereferendum.repository.ReferendumRepository;
 import org.springframework.stereotype.Service;
-import java.util.NoSuchElementException;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
 
 import java.math.BigInteger;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Public ballot ledger and automatic tallying authority for the e-referendum.
@@ -24,6 +22,7 @@ import java.util.Map;
  * chain of blocks in PostgreSQL, and decrypts all votes using its Tally RSA private key once polls close.
  */
 @Service
+@Transactional(readOnly = true)
 public class VotingBlockchain {
 
     private final BigInteger adminModulus;
@@ -51,6 +50,7 @@ public class VotingBlockchain {
     }
 
     // Validates inputs and creates a new open referendum in the database
+    @Transactional
     public Referendum createReferendum(String title, String question, List<String> allowedAnswers) {
         if (title == null || title.isBlank() || question == null || question.isBlank()) {
             throw new IllegalArgumentException("Title and question cannot be blank");
@@ -106,8 +106,9 @@ public class VotingBlockchain {
     }
 
     // Verifies Admin's RSA signature on the commitment and appends the sealed ballot as a new block
+    @Transactional
     public int submitBallot(Long referendumId, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening) throws SecurityException {
-        Referendum referendum = getReferendum(referendumId);
+        Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
             throw new SecurityException("Rejected: polls are closed");
         }
@@ -118,9 +119,9 @@ public class VotingBlockchain {
             throw new SecurityException("Rejected: This ballot commitment is already on the blockchain");
         }
 
-        List<Block> blocks = getBlocks(referendumId);
-        int newIndex = blocks.size();
-        String prevHash = (newIndex == 0) ? "0000000000000000" : blocks.get(newIndex - 1).getCurrentHash();
+        Optional<Block> lastBlock = blockRepository.findTopByReferendumIdOrderByIndexDesc(referendumId);
+        int newIndex = lastBlock.map(b -> b.getIndex() + 1).orElse(0);
+        String prevHash = lastBlock.map(Block::getCurrentHash).orElse("0000000000000000");
 
         Block newBlock = new Block(referendum, newIndex, commitmentX, cleanSignature, encryptedOpening, prevHash);
         blockRepository.save(newBlock);
@@ -129,8 +130,9 @@ public class VotingBlockchain {
     }
 
     // Closes voting for the referendum and triggers automatic decryption of all its stored ballots
+    @Transactional
     public void closePollsAndRevealAll(Long referendumId) {
-        Referendum referendum = getReferendum(referendumId);
+        Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
             throw new IllegalStateException("Polls are already closed");
         }
@@ -259,5 +261,10 @@ public class VotingBlockchain {
                 countInvalidBallots(blocks),
                 blockDtos
         );
+    }
+
+    private Referendum getReferendumForUpdate(Long referendumId) {
+        return referendumRepository.findByIdForUpdate(referendumId)
+                .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
     }
 }

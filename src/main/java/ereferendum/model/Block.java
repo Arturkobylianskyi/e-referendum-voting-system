@@ -13,7 +13,13 @@ import java.math.BigInteger;
  * and its revealed state after polls close
  */
 @Entity
-@Table(name="blocks")
+@Table(
+        name = "blocks",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"referendum_id", "block_index"}),
+                @UniqueConstraint(columnNames = {"referendum_id", "commitment_x"})
+        }
+)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Block{
@@ -22,14 +28,14 @@ public class Block{
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "referendum_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "referendum_id", nullable = false)
     private Referendum referendum;
 
-    @Column(name="block_index", nullable = false)
+    @Column(name = "block_index", nullable = false)
     private int index;
 
-    @Column(precision = 700, nullable = false)
+    @Column(name = "commitment_x", precision = 700, nullable = false)
     private BigInteger commitmentX;
 
     @Column(precision = 700, nullable = false)
@@ -49,6 +55,8 @@ public class Block{
 
     private boolean invalid = false;
     private String invalidReason = null;
+
+
 
 
     public Block(int index, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening, String previousHash){
