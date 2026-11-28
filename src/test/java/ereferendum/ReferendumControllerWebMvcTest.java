@@ -287,4 +287,14 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details.commitmentX").exists());
     }
+
+    @Test
+    void shouldHandleExceptionWithNullMessageSafely() throws Exception {
+        when(blockchain.getReferendumDetails(404L))
+                .thenThrow(new NoSuchElementException());
+
+        mockMvc.perform(get("/api/referendums/404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Not Found"));
+    }
 }

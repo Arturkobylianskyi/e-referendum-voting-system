@@ -20,8 +20,8 @@ public class GlobalExceptionHandler {
 
     // Returns 400 Bad Request when input arguments or referendum parameters are invalid
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> handleIllegalArgumentException(IllegalArgumentException ex){
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<Map<String, String>> handleIllegalArgumentException(IllegalArgumentException ex) {
+        return errorResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     // Returns 400 Bad Request with per-field errors when @Valid DTO validation fails
@@ -29,35 +29,40 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleValidationException(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
+            String message = (error.getDefaultMessage() != null) ? error.getDefaultMessage() : "Invalid value";
+            fieldErrors.put(error.getField(), message);
         }
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "Validation failed", "details", fieldErrors));
     }
 
-    // Returns 403 forbidden when cryptographic verification on voter authorization fails
+    // Returns 403 Forbidden when cryptographic verification or voter authorization fails
     @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<Map<String, String>> handleSecurityException(SecurityException ex){
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<Map<String, String>> handleSecurityException(SecurityException ex) {
+        return errorResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     // Returns 404 Not Found when a requested referendum does not exist
     @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<Map<String, String>> handleNotFoundException(NoSuchElementException ex){
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
+    public ResponseEntity<Map<String, String>> handleNotFoundException(NoSuchElementException ex) {
+        return errorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     // Returns 409 Conflict when an operation violates the current referendum state
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalStateException(IllegalStateException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+        return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     // Returns 409 Conflict when a database uniqueness constraint is violated (e.g. concurrent duplicate vote)
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("error", "Operation conflicted with existing data"));
+        return errorResponse(HttpStatus.CONFLICT, "Operation conflicted with existing data");
+    }
+
+    private ResponseEntity<Map<String, String>> errorResponse(HttpStatus status, String message) {
+        String safeMessage = (message != null && !message.isBlank()) ? message : status.getReasonPhrase();
+        return ResponseEntity.status(status).body(Map.of("error", safeMessage));
     }
 
 
