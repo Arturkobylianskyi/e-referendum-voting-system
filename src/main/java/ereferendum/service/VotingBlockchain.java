@@ -58,29 +58,32 @@ public class VotingBlockchain {
         return tallyKeys.publicExponentE();
     }
 
-    // Validates inputs and creates a new open referendum in the database
+    // Validates inputs, trims whitespace, and creates a new open referendum in the database
     @Transactional
     public Referendum createReferendum(String title, String question, List<String> allowedAnswers) {
         if (title == null || title.isBlank() || question == null || question.isBlank()) {
             throw new IllegalArgumentException("Title and question cannot be blank");
         }
-        validateAnswer(allowedAnswers);
-        return referendumRepository.save(new Referendum(title, question, allowedAnswers));
+        List<String> normalizedAnswers = validateAndNormalizeAnswers(allowedAnswers);
+        return referendumRepository.save(new Referendum(title.trim(), question.trim(), normalizedAnswers));
     }
 
-    // Ensures the referendum has at least two unique, non-blank answers
-    private void validateAnswer(List<String> allowedAnswers) {
+    // Ensures the referendum has at least two unique, non-blank answers and trims whitespace
+    private List<String> validateAndNormalizeAnswers(List<String> allowedAnswers) {
         if (allowedAnswers == null || allowedAnswers.size() < 2) {
             throw new IllegalArgumentException("Referendum needs at least 2 answers");
         }
+        List<String> normalized = new ArrayList<>();
         for (String answer : allowedAnswers) {
             if (answer == null || answer.isBlank() || answer.contains(":")) {
                 throw new IllegalArgumentException("Invalid answer: " + answer);
             }
+            normalized.add(answer.trim());
         }
-        if (new HashSet<>(allowedAnswers).size() != allowedAnswers.size()) {
+        if (new HashSet<>(normalized).size() != normalized.size()) {
             throw new IllegalArgumentException("Answer must not repeat");
         }
+        return normalized;
     }
 
     public Referendum getReferendum(Long referendumId) {
@@ -117,12 +120,12 @@ public class VotingBlockchain {
     // Verifies Admin's RSA signature on the commitment and appends the sealed ballot as a new block
     @Transactional
     public int submitBallot(Long referendumId, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening) throws SecurityException {
+        verifyBallotSignature(commitmentX, cleanSignature);
+
         Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
             throw new SecurityException("Rejected: polls are closed");
         }
-
-        verifyBallotSignature(commitmentX, cleanSignature);
 
         if (blockRepository.existsByReferendumIdAndCommitmentX(referendumId, commitmentX)) {
             throw new SecurityException("Rejected: This ballot commitment is already on the blockchain");

@@ -270,4 +270,21 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
     }
+
+    @Test
+    void shouldRejectOversizedBallotFields() throws Exception {
+        String tooLongCommitment = "1".repeat(81);
+
+        mockMvc.perform(post("/api/referendums/1/ballots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "commitmentX": "%s",
+                                  "cleanSignature": "222",
+                                  "encryptedOpening": "333"
+                                }
+                                """.formatted(tooLongCommitment)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.commitmentX").exists());
+    }
 }

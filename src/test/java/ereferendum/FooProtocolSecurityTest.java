@@ -345,4 +345,15 @@ public class FooProtocolSecurityTest {
 
         assertFalse(blockchain.isChainValid(REF_ID));
     }
+
+    @Test
+    void shouldTrimReferendumFieldsAndRejectDuplicatesAfterTrimming() {
+        Referendum created = blockchain.createReferendum("  Title  ", "  Question?  ", List.of(" TAK ", " NIE "));
+        assertEquals("Title", created.getTitle());
+        assertEquals("Question?", created.getQuestion());
+        assertEquals(List.of("TAK", "NIE"), created.getAllowedAnswers());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> blockchain.createReferendum("Title", "Question?", List.of("TAK", " TAK ")));
+    }
 }
