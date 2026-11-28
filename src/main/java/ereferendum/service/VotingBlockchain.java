@@ -11,6 +11,7 @@ import ereferendum.repository.BlockRepository;
 import ereferendum.repository.ReferendumRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.util.*;
 
@@ -29,14 +30,20 @@ public class VotingBlockchain {
     private final BigInteger adminPublicExponent;
 
     // Key pair used for automatic ballot decryption after polls close
-    private final RsaKeys tallyKeys = RsaKeys.generate();
+    private final RsaKeys tallyKeys;
 
     private final ReferendumRepository referendumRepository;
     private final BlockRepository blockRepository;
 
-    public VotingBlockchain(ElectionAdmin admin, ReferendumRepository referendumRepository, BlockRepository blockRepository) {
+    public VotingBlockchain(
+            ElectionAdmin admin,
+            @Qualifier("tallyRsaKeys") RsaKeys tallyKeys,
+            ReferendumRepository referendumRepository,
+            BlockRepository blockRepository
+    ) {
         this.adminModulus = admin.getModulusN();
         this.adminPublicExponent = admin.getPubExponentE();
+        this.tallyKeys = tallyKeys;
         this.referendumRepository = referendumRepository;
         this.blockRepository = blockRepository;
     }

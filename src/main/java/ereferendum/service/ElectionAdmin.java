@@ -8,6 +8,7 @@ import ereferendum.repository.ReferendumRepository;
 import ereferendum.repository.VoteAuthorizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Qualifier;
 import java.util.NoSuchElementException;
 
 
@@ -21,11 +22,16 @@ import java.math.BigInteger;
 @Service
 public class ElectionAdmin {
 
-    private final RsaKeys keys = RsaKeys.generate();
+    private final RsaKeys keys;
     private final ReferendumRepository referendumRepository;
     private final VoteAuthorizationRepository authRepository;
 
-    public ElectionAdmin(ReferendumRepository referendumRepository, VoteAuthorizationRepository authRepository){
+    public ElectionAdmin(
+            @Qualifier("adminRsaKeys") RsaKeys keys,
+            ReferendumRepository referendumRepository,
+            VoteAuthorizationRepository authRepository
+    ) {
+        this.keys = keys;
         this.referendumRepository = referendumRepository;
         this.authRepository = authRepository;
     }

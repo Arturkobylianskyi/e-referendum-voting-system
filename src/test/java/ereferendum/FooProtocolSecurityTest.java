@@ -12,6 +12,10 @@ import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ereferendum.crypto.RsaKeys;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+
 
 import java.math.BigInteger;
 import java.util.*;
@@ -62,8 +66,8 @@ public class FooProtocolSecurityTest {
             return auth;
         });
 
-        admin = new ElectionAdmin(referendumRepository, authRepository);
-        blockchain = new VotingBlockchain(admin, referendumRepository, blockRepository);
+        admin = new ElectionAdmin(RsaKeys.generate(), referendumRepository, authRepository);
+        blockchain = new VotingBlockchain(admin, RsaKeys.generate(), referendumRepository, blockRepository);
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
@@ -292,5 +296,15 @@ public class FooProtocolSecurityTest {
         assertThrows(IllegalArgumentException.class, () -> VoteCommitment.createCommitment("", "salt123"));
         assertThrows(IllegalArgumentException.class, () -> VoteCommitment.createCommitment("TAK", " "));
         assertThrows(IllegalArgumentException.class, () -> VoteCommitment.createCommitment(null, "salt123"));
+    }
+
+    @Test
+    void shouldPersistAndReloadSameRsaKeysFromPem(@TempDir Path tempDir) {
+        RsaKeys firstRun = RsaKeys.loadOrGenerate(tempDir, "admin");
+        RsaKeys secondRun = RsaKeys.loadOrGenerate(tempDir, "admin");
+
+        assertEquals(firstRun.modulusN(), secondRun.modulusN());
+        assertEquals(firstRun.publicExponentE(), secondRun.publicExponentE());
+        assertEquals(firstRun.privateExponentD(), secondRun.privateExponentD());
     }
 }

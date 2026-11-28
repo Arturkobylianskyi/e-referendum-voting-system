@@ -41,3 +41,7 @@ build/
 ### React / Node ###
 node_modules/
 frontend/dist/
+
+
+### RSA keys
+keys/
