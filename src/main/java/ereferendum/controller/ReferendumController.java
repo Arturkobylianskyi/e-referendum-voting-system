@@ -5,6 +5,10 @@ import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 import java.math.BigInteger;
 import java.security.Principal;
@@ -15,6 +19,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/referendums")
+@Tag(name = "Referendums", description = "e-Referendum FOO protocol endpoints")
 public class ReferendumController {
 
     private final ElectionAdmin admin;
@@ -27,6 +32,7 @@ public class ReferendumController {
 
     // Public: list all referendums
     @GetMapping
+    @Operation(summary = "List all referendums")
     public List<ReferendumSummaryResponse> getAllReferendums() {
         return blockchain.getAllReferendums().stream()
                 .map(ReferendumSummaryResponse::from)
@@ -35,6 +41,7 @@ public class ReferendumController {
 
     // Public: get full referendum details, public RSA keys, blockchain blocks, and results
     @GetMapping("/{id}")
+    @Operation(summary = "Get referendum details, public RSA keys, blockchain ledger, and tally results")
     public ReferendumDetailsResponse getReferendumDetails(@PathVariable Long id) {
         return blockchain.getReferendumDetails(id);
     }
@@ -42,7 +49,9 @@ public class ReferendumController {
     // Admin: create a new referendum
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReferendumSummaryResponse createReferendum(@RequestBody CreateReferendumRequest request) {
+    @Operation(summary = "Create a new referendum (ADMIN)")
+    @SecurityRequirement(name = "bearerAuth")
+    public ReferendumSummaryResponse createReferendum(@Valid @RequestBody CreateReferendumRequest request) {
         return ReferendumSummaryResponse.from(
                 blockchain.createReferendum(request.title(), request.question(), request.allowedAnswers())
         );
@@ -50,9 +59,11 @@ public class ReferendumController {
 
     // Voter: request an RSA blind signature on a blinded vote commitment
     @PostMapping("/{id}/authorize")
+    @Operation(summary = "Request an RSA blind signature on a blinded vote commitment (VOTER)")
+    @SecurityRequirement(name = "bearerAuth")
     public BlindSignResponse authorizeAndSign(
             @PathVariable Long id,
-            @RequestBody BlindSignRequest request,
+            @Valid @RequestBody BlindSignRequest request,
             Principal principal
     ) {
         String voterId = (principal != null) ? principal.getName() : null;
@@ -65,7 +76,8 @@ public class ReferendumController {
     // Public: submit an unblinded signed ballot to the referendum blockchain
     @PostMapping("/{id}/ballots")
     @ResponseStatus(HttpStatus.CREATED)
-    public BallotSubmitResponse submitBallot(@PathVariable Long id, @RequestBody BallotSubmitRequest request) {
+    @Operation(summary = "Submit an anonymous signed ballot to the blockchain")
+    public BallotSubmitResponse submitBallot(@PathVariable Long id, @Valid @RequestBody BallotSubmitRequest request) {
         int blockIndex = blockchain.submitBallot(
                 id,
                 new BigInteger(request.commitmentX()),
@@ -78,6 +90,8 @@ public class ReferendumController {
 
     // Admin: close the referendum, automatically decrypt all ballots, and return final results
     @PostMapping("/{id}/close")
+    @Operation(summary = "Close referendum polls and reveal all ballots (ADMIN)")
+    @SecurityRequirement(name = "bearerAuth")
     public ReferendumDetailsResponse closeReferendum(@PathVariable Long id) {
         blockchain.closePollsAndRevealAll(id);
         return blockchain.getReferendumDetails(id);
