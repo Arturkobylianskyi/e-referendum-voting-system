@@ -118,7 +118,7 @@ public class VotingBlockchain {
 
         List<Block> blocks = getBlocks(referendumId);
         int newIndex = blocks.size();
-        String prevHash = (newIndex == 0) ? "0000000000000000" : blocks.get(newIndex - 1).currentHash;
+        String prevHash = (newIndex == 0) ? "0000000000000000" : blocks.get(newIndex - 1).getCurrentHash();
 
         Block newBlock = new Block(referendum, newIndex, commitmentX, cleanSignature, encryptedOpening, prevHash);
         blockRepository.save(newBlock);
@@ -147,7 +147,7 @@ public class VotingBlockchain {
     private void revealBlock(Block block, List<String> allowedAnswers) {
         try {
             String decryptedPayload = VoteCommitment.decryptOpening(
-                    block.encryptedOpening, tallyKeys.privateExponentD(), tallyKeys.modulusN()
+                    block.getEncryptedOpening(), tallyKeys.privateExponentD(), tallyKeys.modulusN()
             );
 
             String[] parts = decryptedPayload.split(":", 2);
@@ -159,7 +159,7 @@ public class VotingBlockchain {
             String candidate = parts[0];
             String salt = parts[1];
 
-            if (!VoteCommitment.verifyCommitment(block.commitmentX, candidate, salt)) {
+            if (!VoteCommitment.verifyCommitment(block.getCommitmentX(), candidate, salt)) {
                 block.markInvalid("decrypted vote does not match commitment");
                 return;
             }
@@ -182,13 +182,13 @@ public class VotingBlockchain {
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
 
-            if (!current.currentHash.equals(current.calculateHash())) {
+            if (!current.getCurrentHash().equals(current.calculateHash())) {
                 return false;
             }
 
             if (i > 0) {
                 Block previous = blocks.get(i - 1);
-                if (!current.previousHash.equals(previous.currentHash)) {
+                if (!current.getPreviousHash().equals(previous.getCurrentHash())) {
                     return false;
                 }
             }
@@ -207,8 +207,8 @@ public class VotingBlockchain {
         }
 
         for (Block b : blocks) {
-            if (b.revealedCandidate != null) {
-                tally.merge(b.revealedCandidate, 1, Integer::sum);
+            if (b.getRevealedCandidate() != null) {
+                tally.merge(b.getRevealedCandidate(), 1, Integer::sum);
             }
         }
 
@@ -219,7 +219,7 @@ public class VotingBlockchain {
     public int countInvalidBallots(Long referendumId) {
         int invalidCount = 0;
         for (Block b : getBlocks(referendumId)) {
-            if (b.invalid) {
+            if (b.isInvalid()) {
                 invalidCount++;
             }
         }

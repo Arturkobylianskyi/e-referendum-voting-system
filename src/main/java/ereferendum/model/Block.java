@@ -2,7 +2,9 @@ package ereferendum.model;
 
 import ereferendum.crypto.VoteCommitment;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.math.BigInteger;
 
@@ -13,6 +15,7 @@ import java.math.BigInteger;
 @Entity
 @Table(name="blocks")
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Block{
 
     @Id
@@ -21,33 +24,32 @@ public class Block{
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "referendum_id")
-    public Referendum referendum;
+    private Referendum referendum;
 
     @Column(name="block_index", nullable = false)
-    public int index;
+    private int index;
 
     @Column(precision = 700, nullable = false)
-    public BigInteger commitmentX;
+    private BigInteger commitmentX;
 
     @Column(precision = 700, nullable = false)
-    public BigInteger cleanSignature;
+    private BigInteger cleanSignature;
 
     @Column(precision = 700, nullable = false)
-    public BigInteger encryptedOpening;
+    private BigInteger encryptedOpening;
 
     @Column(nullable = false)
-    public String previousHash;
+    private String previousHash;
 
     @Column(nullable = false)
-    public String currentHash;
+    private String currentHash;
 
-    public String revealedCandidate = null;
-    public String revealedSalt = null;
+    private String revealedCandidate = null;
+    private String revealedSalt = null;
 
-    public boolean invalid = false;
-    public String invalidReason = null;
+    private boolean invalid = false;
+    private String invalidReason = null;
 
-    protected Block(){};
 
     public Block(int index, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening, String previousHash){
         this.index = index;

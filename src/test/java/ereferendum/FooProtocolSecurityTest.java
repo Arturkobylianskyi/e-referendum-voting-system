@@ -40,7 +40,7 @@ public class FooProtocolSecurityTest {
         when(referendumRepository.save(any(Referendum.class))).thenAnswer(inv -> inv.getArgument(0));
         when(blockRepository.findByReferendumIdOrderByIndexAsc(REF_ID)).thenReturn(storedBlocks);
         when(blockRepository.existsByReferendumIdAndCommitmentX(eq(REF_ID), any()))
-                .thenAnswer(inv -> storedBlocks.stream().anyMatch(b -> b.commitmentX.equals(inv.getArgument(1))));
+                .thenAnswer(inv -> storedBlocks.stream().anyMatch(b -> b.getCommitmentX().equals(inv.getArgument(1))));
         when(blockRepository.save(any(Block.class))).thenAnswer(inv -> {
             Block b = inv.getArgument(0);
             storedBlocks.add(b);
@@ -126,8 +126,8 @@ public class FooProtocolSecurityTest {
         assertDoesNotThrow(() -> blockchain.closePollsAndRevealAll(REF_ID));
 
         Block block = blockchain.getBlocks(REF_ID).get(idx);
-        assertTrue(block.invalid);
-        assertNull(block.revealedCandidate);
+        assertTrue(block.isInvalid());
+        assertNull(block.getRevealedCandidate());
     }
 
     @Test
@@ -137,8 +137,8 @@ public class FooProtocolSecurityTest {
 
         blockchain.closePollsAndRevealAll(REF_ID);
 
-        assertTrue(blockchain.getBlocks(REF_ID).get(badIdx).invalid);
-        assertEquals("TAK", blockchain.getBlocks(REF_ID).get(goodIdx).revealedCandidate);
+        assertTrue(blockchain.getBlocks(REF_ID).get(badIdx).isInvalid());
+        assertEquals("TAK", blockchain.getBlocks(REF_ID).get(goodIdx).getRevealedCandidate());
         assertTrue(blockchain.isChainValid(REF_ID));
     }
 
@@ -149,7 +149,7 @@ public class FooProtocolSecurityTest {
 
         blockchain.closePollsAndRevealAll(REF_ID);
 
-        assertEquals("TAK", blockchain.getBlocks(REF_ID).get(blockIndex).revealedCandidate);
+        assertEquals("TAK", blockchain.getBlocks(REF_ID).get(blockIndex).getRevealedCandidate());
         assertTrue(blockchain.isChainValid(REF_ID));
     }
 
@@ -183,7 +183,7 @@ public class FooProtocolSecurityTest {
         int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
 
         assertTrue(blockchain.getReferendum(REF_ID).isPollsOpen());
-        assertNull(blockchain.getBlocks(REF_ID).get(idx).revealedCandidate);
+        assertNull(blockchain.getBlocks(REF_ID).get(idx).getRevealedCandidate());
     }
 
     @Test
@@ -217,8 +217,8 @@ public class FooProtocolSecurityTest {
 
         blockchain.closePollsAndRevealAll(REF_ID);
 
-        assertTrue(blockchain.getBlocks(REF_ID).get(idx).invalid);
-        assertNull(blockchain.getBlocks(REF_ID).get(idx).revealedCandidate);
+        assertTrue(blockchain.getBlocks(REF_ID).get(idx).isInvalid());
+        assertNull(blockchain.getBlocks(REF_ID).get(idx).getRevealedCandidate());
     }
 
     @Test
