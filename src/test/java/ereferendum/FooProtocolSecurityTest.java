@@ -590,6 +590,51 @@ public class FooProtocolSecurityTest {
     }
 
     @Test
+    void shouldFailKeyFetchWhenLoadedTallyKeyDoesNotMatchReferendumFingerprint() {
+        VotingBlockchain restartedWithDifferentTallyKey = new VotingBlockchain(
+                RsaKeys.generate(), referendumRepository, blockRepository
+        );
+
+        assertThrows(IllegalStateException.class, () -> restartedWithDifferentTallyKey.getReferendumKeys(REF_ID));
+        verifyNoInteractions(blockRepository);
+    }
+
+    @Test
+    void shouldFailBallotSubmissionWhenLoadedTallyKeyDoesNotMatchReferendumFingerprint() {
+        String salt = VoteCommitment.generateSalt();
+        BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
+        BigInteger cleanSig = signCommitment(generateValidVoterId("9905151234"), commitmentX);
+        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, tallyKeys.publicKey());
+
+        VotingBlockchain restartedWithDifferentTallyKey = new VotingBlockchain(
+                RsaKeys.generate(), referendumRepository, blockRepository
+        );
+
+        assertThrows(IllegalStateException.class,
+                () -> restartedWithDifferentTallyKey.submitBallot(REF_ID, commitmentX, cleanSig, encryptedOpening));
+        assertTrue(blockchain.getBlocks(REF_ID).isEmpty());
+        verify(blockRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldFailDetailsAuditWhenLoadedTallyKeyDoesNotMatchReferendumFingerprint() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        VotingBlockchain restartedWithDifferentTallyKey = new VotingBlockchain(
+                RsaKeys.generate(), referendumRepository, blockRepository
+        );
+
+        assertThrows(IllegalStateException.class, () -> restartedWithDifferentTallyKey.getReferendumDetails(REF_ID));
+
+        blockchain.closePollsAndRevealAll(REF_ID);
+        Block block = blockchain.getBlocks(REF_ID).get(idx);
+        block.reveal(null, null);
+        block.markInvalid("corrupted payload format");
+
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
+        assertThrows(IllegalStateException.class, () -> restartedWithDifferentTallyKey.getReferendumDetails(REF_ID));
+    }
+
+    @Test
     void shouldAcquirePessimisticReadLockDuringVoterAuthorization() throws Exception {
         Lock lock = ReferendumRepository.class
                 .getMethod("findByIdForShare", Long.class)

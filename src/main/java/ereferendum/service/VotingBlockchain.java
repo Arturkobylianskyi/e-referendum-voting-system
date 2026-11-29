@@ -143,6 +143,7 @@ public class VotingBlockchain {
         if (!referendum.isPollsOpen()) {
             throw new SecurityException("Rejected: polls are closed");
         }
+        requireMatchingTallyKey(referendum);
 
         if (blockRepository.existsByReferendumIdAndCommitmentX(referendumId, commitmentX)) {
             throw new SecurityException("Rejected: This ballot commitment is already on the blockchain");
@@ -165,9 +166,7 @@ public class VotingBlockchain {
         if (!referendum.isPollsOpen()) {
             throw new ReferendumStateException("Polls are already closed");
         }
-        if (!tallyKeys.publicKeyFingerprint().equals(referendum.getTallyPublicKeyFingerprint())) {
-            throw new IllegalStateException("Active Tally RSA key does not match referendum key fingerprint");
-        }
+        requireMatchingTallyKey(referendum);
 
         referendum.closePolls();
         referendumRepository.save(referendum);
@@ -305,6 +304,7 @@ public class VotingBlockchain {
     // Fetches referendum metadata and public RSA keys without loading blocks or auditing the chain
     public ReferendumKeysResponse getReferendumKeys(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
+        requireMatchingTallyKey(referendum);
         RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
         return new ReferendumKeysResponse(
                 referendum.getId(),
@@ -326,6 +326,7 @@ public class VotingBlockchain {
     }
 
     private ReferendumDetailsResponse buildReferendumDetails(Referendum referendum, List<Block> blocks) {
+        requireMatchingTallyKey(referendum);
         RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
         List<BlockDto> blockDtos = blocks.stream()
                 .map(BlockDto::from)
@@ -345,6 +346,12 @@ public class VotingBlockchain {
                 countInvalidBallots(blocks),
                 blockDtos
         );
+    }
+
+    private void requireMatchingTallyKey(Referendum referendum) {
+        if (!tallyKeys.publicKeyFingerprint().equals(referendum.getTallyPublicKeyFingerprint())) {
+            throw new IllegalStateException("Active Tally RSA key does not match referendum key fingerprint");
+        }
     }
 
     private Referendum getReferendumForUpdate(Long referendumId) {
