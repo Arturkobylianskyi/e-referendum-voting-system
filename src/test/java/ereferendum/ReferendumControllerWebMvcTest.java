@@ -3,8 +3,10 @@ package ereferendum;
 import ereferendum.config.SecurityConfig;
 import ereferendum.controller.ReferendumController;
 import ereferendum.crypto.RsaKeys;
+import ereferendum.dto.BlockDto;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.exception.GlobalExceptionHandler;
+import ereferendum.model.Block;
 import ereferendum.model.Referendum;
 import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -330,5 +333,39 @@ class ReferendumControllerWebMvcTest {
         mockMvc.perform(get("/api/referendums/abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Malformed request payload or parameter"));
+    }
+
+    @Test
+    void shouldExposeVerifiableCryptographicFieldsInBlockDto() throws Exception {
+        Block sealed = new Block(0, BigInteger.valueOf(255), BigInteger.valueOf(98765), "c2VhbGVk", "0000000000000000");
+
+        Block revealed = new Block(1, BigInteger.valueOf(256), BigInteger.valueOf(54321), "cmV2ZWFsZWQ=", sealed.getCurrentHash());
+        revealed.reveal("TAK", "deadbeef");
+
+        Block invalid = new Block(2, BigInteger.valueOf(257), BigInteger.valueOf(12345), "aW52YWxpZA==", revealed.getCurrentHash());
+        invalid.markInvalid("corrupted payload format");
+
+        ReferendumDetailsResponse details = new ReferendumDetailsResponse(
+                1L, "Test", "Q?", false, List.of("TAK", "NIE"),
+                "1", "2", "dGFsbHlQdWJsaWNLZXk=", true, Map.of("TAK", 1, "NIE", 0), 1,
+                List.of(BlockDto.from(sealed), BlockDto.from(revealed), BlockDto.from(invalid))
+        );
+        when(blockchain.getReferendumDetails(1L)).thenReturn(details);
+
+        mockMvc.perform(get("/api/referendums/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocks[0].commitmentHex").value("ff"))
+                .andExpect(jsonPath("$.blocks[0].cleanSignature").value("98765"))
+                .andExpect(jsonPath("$.blocks[0].encryptedOpening").value("c2VhbGVk"))
+                .andExpect(jsonPath("$.blocks[0].status").value("[SEALED]"))
+                .andExpect(jsonPath("$.blocks[0].revealedSalt").value(nullValue()))
+                .andExpect(jsonPath("$.blocks[1].cleanSignature").value("54321"))
+                .andExpect(jsonPath("$.blocks[1].encryptedOpening").value("cmV2ZWFsZWQ="))
+                .andExpect(jsonPath("$.blocks[1].status").value("TAK"))
+                .andExpect(jsonPath("$.blocks[1].revealedSalt").value("deadbeef"))
+                .andExpect(jsonPath("$.blocks[2].cleanSignature").value("12345"))
+                .andExpect(jsonPath("$.blocks[2].encryptedOpening").value("aW52YWxpZA=="))
+                .andExpect(jsonPath("$.blocks[2].status").value("[INVALID: corrupted payload format]"))
+                .andExpect(jsonPath("$.blocks[2].revealedSalt").value(nullValue()));
     }
 }
