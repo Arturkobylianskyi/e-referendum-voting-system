@@ -14,6 +14,10 @@ import java.util.Optional;
  * Spring Data JPA repository managing Referendum entities in PostgreSQL
  */
 public interface ReferendumRepository extends JpaRepository<Referendum, Long> {
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT r FROM Referendum r WHERE r.id = :id")
+    Optional<Referendum> findByIdForShare(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Referendum r WHERE r.id = :id")
     Optional<Referendum> findByIdForUpdate(@Param("id") Long id);

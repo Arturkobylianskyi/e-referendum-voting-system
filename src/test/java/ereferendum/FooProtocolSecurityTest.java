@@ -10,10 +10,12 @@ import ereferendum.repository.ReferendumRepository;
 import ereferendum.repository.VoteAuthorizationRepository;
 import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ereferendum.crypto.RsaKeys;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.data.jpa.repository.Lock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -76,6 +78,7 @@ public class FooProtocolSecurityTest {
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
+        when(referendumRepository.findByIdForShare(REF_ID)).thenReturn(Optional.of(referendum));
         when(referendumRepository.findByIdForUpdate(REF_ID)).thenReturn(Optional.of(referendum));
         when(referendumRepository.findAdminPublicKeyPemById(REF_ID))
                 .thenReturn(Optional.of(referendum.getAdminPublicKeyPem()));
@@ -393,6 +396,7 @@ public class FooProtocolSecurityTest {
         Long secondRefId = 2L;
         Referendum secondReferendum = blockchain.createReferendum("Referendum #2", "Other question?", ANSWERS);
         when(referendumRepository.findById(secondRefId)).thenReturn(Optional.of(secondReferendum));
+        when(referendumRepository.findByIdForShare(secondRefId)).thenReturn(Optional.of(secondReferendum));
         when(referendumRepository.findByIdForUpdate(secondRefId)).thenReturn(Optional.of(secondReferendum));
         when(referendumRepository.findAdminPublicKeyPemById(secondRefId))
                 .thenReturn(Optional.of(secondReferendum.getAdminPublicKeyPem()));
@@ -572,5 +576,19 @@ public class FooProtocolSecurityTest {
 
         blockchain.closePollsAndRevealAll(REF_ID);
         assertEquals("TAK", blockchain.getBlocks(REF_ID).get(idx).getRevealedCandidate());
+    }
+
+    @Test
+    void shouldAcquirePessimisticReadLockDuringVoterAuthorization() throws Exception {
+        Lock lock = ReferendumRepository.class
+                .getMethod("findByIdForShare", Long.class)
+                .getAnnotation(Lock.class);
+        assertNotNull(lock);
+        assertEquals(LockModeType.PESSIMISTIC_READ, lock.value());
+
+        admin.authorizeAndSign(REF_ID, generateValidVoterId("9905151234"), BigInteger.valueOf(77777));
+
+        verify(referendumRepository).findByIdForShare(REF_ID);
+        verify(referendumRepository, never()).findById(REF_ID);
     }
 }

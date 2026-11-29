@@ -38,7 +38,7 @@ public class ElectionAdmin {
             throw new SecurityException("Rejected: Voter ID cannot be blank");
         }
 
-        Referendum referendum = referendumRepository.findById(referendumId)
+        Referendum referendum = referendumRepository.findByIdForShare(referendumId)
                 .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
 
         if (!referendum.isPollsOpen()) {
