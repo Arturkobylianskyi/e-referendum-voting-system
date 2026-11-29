@@ -176,8 +176,10 @@ public class VotingBlockchain {
         blockRepository.saveAll(blocks);
     }
 
-    // Decrypts a single ballot and verifies that the vote matches its original SHA-256 commitment
-    private void revealBlock(Block block, List<String> allowedAnswers) {
+    private record DecryptedOpening(String candidate, String salt, String invalidReason) {}
+
+    // Decrypts and validates a ballot opening against its commitment and allowed referendum answers
+    private DecryptedOpening decryptAndValidateOpening(Block block, List<String> allowedAnswers) {
         try {
             String decryptedPayload = VoteCommitment.decryptOpening(
                     block.getEncryptedOpening(), tallyKeys.privateKey()
@@ -185,27 +187,33 @@ public class VotingBlockchain {
 
             String[] parts = decryptedPayload.split(":", 2);
             if (parts.length != 2) {
-                block.markInvalid("corrupted payload format");
-                return;
+                return new DecryptedOpening(null, null, "corrupted payload format");
             }
 
             String candidate = parts[0];
             String salt = parts[1];
 
             if (!VoteCommitment.verifyCommitment(block.getCommitmentX(), candidate, salt)) {
-                block.markInvalid("decrypted vote does not match commitment");
-                return;
+                return new DecryptedOpening(null, null, "decrypted vote does not match commitment");
             }
 
             if (!allowedAnswers.contains(candidate)) {
-                block.markInvalid("answer not on the ballot");
-                return;
+                return new DecryptedOpening(null, null, "answer not on the ballot");
             }
 
-            block.reveal(candidate, salt);
-
+            return new DecryptedOpening(candidate, salt, null);
         } catch (RuntimeException e) {
-            block.markInvalid("could not decrypt or verify ballot");
+            return new DecryptedOpening(null, null, "could not decrypt or verify ballot");
+        }
+    }
+
+    // Decrypts a single ballot and verifies that the vote matches its original SHA-256 commitment
+    private void revealBlock(Block block, List<String> allowedAnswers) {
+        DecryptedOpening opening = decryptAndValidateOpening(block, allowedAnswers);
+        if (opening.invalidReason() != null) {
+            block.markInvalid(opening.invalidReason());
+        } else {
+            block.reveal(opening.candidate(), opening.salt());
         }
     }
 
@@ -255,7 +263,9 @@ public class VotingBlockchain {
         }
 
         if (block.isInvalid()) {
-            return candidate == null && salt == null;
+            return candidate == null
+                    && salt == null
+                    && decryptAndValidateOpening(block, referendum.getAllowedAnswers()).invalidReason() != null;
         }
 
         if (candidate == null || candidate.isBlank() || salt == null || salt.isBlank()) {

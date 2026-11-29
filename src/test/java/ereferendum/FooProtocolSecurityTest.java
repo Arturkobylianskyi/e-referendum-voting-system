@@ -494,4 +494,17 @@ public class FooProtocolSecurityTest {
         assertTrue(fdhTwo.signum() > 0 && fdhTwo.compareTo(modulus) < 0);
         assertEquals(fdhTwo, BlindSignatureMath.fullDomainHash(BigInteger.TWO, modulus));
     }
+
+    @Test
+    void shouldDetectValidVoteTamperedToInvalidAfterPollsClosed() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        blockchain.closePollsAndRevealAll(REF_ID);
+        assertTrue(blockchain.isChainValid(REF_ID));
+
+        Block block = blockchain.getBlocks(REF_ID).get(idx);
+        block.reveal(null, null);
+        block.markInvalid("corrupted payload format");
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
 }
