@@ -59,18 +59,14 @@ public class Block{
 
 
 
-    public Block(int index, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening, String previousHash) {
+    public Block(Referendum referendum, int index, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening, String previousHash) {
+        this.referendum = referendum;
         this.index = index;
         this.commitmentX = commitmentX;
         this.cleanSignature = cleanSignature;
         this.encryptedOpening = encryptedOpening;
         this.previousHash = previousHash;
         this.currentHash = calculateHash();
-    }
-
-    public Block(Referendum referendum, int index, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening, String previousHash) {
-        this(index, commitmentX, cleanSignature, encryptedOpening, previousHash);
-        this.referendum = referendum;
     }
 
     // Computes SHA-256 hash of the block's immutable fields

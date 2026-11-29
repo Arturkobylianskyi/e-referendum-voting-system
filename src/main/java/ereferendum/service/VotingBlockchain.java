@@ -49,10 +49,6 @@ public class VotingBlockchain {
         this.blockRepository = blockRepository;
     }
 
-    public RSAPublicKey getTallyPublicKey() {
-        return tallyKeys.publicKey();
-    }
-
     public RSAPublicKey getAdminPublicKey(Long referendumId) {
         String publicKeyPem = referendumRepository.findAdminPublicKeyPemById(referendumId)
                 .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
@@ -225,12 +221,6 @@ public class VotingBlockchain {
     }
 
     // Audits the referendum's blockchain: hash links, Admin RSA signatures, and post-close reveal integrity
-    public boolean isChainValid(Long referendumId) {
-        Referendum referendum = getReferendum(referendumId);
-        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
-        return isChainValid(referendum, adminPublicKey, getBlocks(referendumId));
-    }
-
     private boolean isChainValid(Referendum referendum, RSAPublicKey adminPublicKey, List<Block> blocks) {
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
@@ -285,10 +275,6 @@ public class VotingBlockchain {
     }
 
     // Counts all valid revealed votes for each allowed referendum answer
-    public Map<String, Integer> countVotes(Long referendumId) {
-        return countVotes(getReferendum(referendumId), getBlocks(referendumId));
-    }
-
     private Map<String, Integer> countVotes(Referendum referendum, List<Block> blocks) {
         Map<String, Integer> tally = new LinkedHashMap<>();
         for (String answer : referendum.getAllowedAnswers()) {
@@ -305,10 +291,6 @@ public class VotingBlockchain {
     }
 
     // Returns the total number of ballots marked as invalid during decryption
-    public int countInvalidBallots(Long referendumId) {
-        return countInvalidBallots(getBlocks(referendumId));
-    }
-
     private int countInvalidBallots(List<Block> blocks) {
         int invalidCount = 0;
         for (Block b : blocks) {

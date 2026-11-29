@@ -38,6 +38,7 @@ public class FooProtocolSecurityTest {
 
     private ReferendumRepository referendumRepository;
     private BlockRepository blockRepository;
+    private RsaKeys tallyKeys;
     private ElectionAdmin admin;
     private VotingBlockchain blockchain;
 
@@ -75,8 +76,9 @@ public class FooProtocolSecurityTest {
             return auth;
         });
 
+        tallyKeys = RsaKeys.generate();
         admin = new ElectionAdmin(referendumRepository, authRepository);
-        blockchain = new VotingBlockchain(RsaKeys.generate(), referendumRepository, blockRepository);
+        blockchain = new VotingBlockchain(tallyKeys, referendumRepository, blockRepository);
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
@@ -108,7 +110,7 @@ public class FooProtocolSecurityTest {
         BigInteger commitmentX = VoteCommitment.createCommitment(committedCandidate, salt);
         BigInteger cleanSig = signCommitment(voterId, commitmentX);
         String encryptedOpening = VoteCommitment.encryptOpening(
-                encryptedCandidate, salt, blockchain.getTallyPublicKey()
+                encryptedCandidate, salt, tallyKeys.publicKey()
         );
 
         return blockchain.submitBallot(REF_ID, commitmentX, cleanSig, encryptedOpening);
@@ -137,7 +139,7 @@ public class FooProtocolSecurityTest {
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
         BigInteger forgedSignature = BigInteger.valueOf(999999999);
         String encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", salt, blockchain.getTallyPublicKey()
+                "TAK", salt, tallyKeys.publicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -164,7 +166,7 @@ public class FooProtocolSecurityTest {
 
         assertTrue(blockchain.getBlocks(REF_ID).get(badIdx).isInvalid());
         assertEquals("TAK", blockchain.getBlocks(REF_ID).get(goodIdx).getRevealedCandidate());
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -175,7 +177,7 @@ public class FooProtocolSecurityTest {
         blockchain.closePollsAndRevealAll(REF_ID);
 
         assertEquals("TAK", blockchain.getBlocks(REF_ID).get(blockIndex).getRevealedCandidate());
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -185,7 +187,7 @@ public class FooProtocolSecurityTest {
         BigInteger fakeCommitment = fakeSignature.modPow(adminKey.getPublicExponent(), adminKey.getModulus());
 
         String encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
+                "TAK", VoteCommitment.generateSalt(), tallyKeys.publicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -195,7 +197,7 @@ public class FooProtocolSecurityTest {
     @Test
     void shouldRejectTrivialSignatureOne() {
         String encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
+                "TAK", VoteCommitment.generateSalt(), tallyKeys.publicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -266,9 +268,15 @@ public class FooProtocolSecurityTest {
 
         blockchain.closePollsAndRevealAll(REF_ID);
 
-        assertEquals(2, blockchain.countVotes(REF_ID).get("TAK"));
-        assertEquals(1, blockchain.countVotes(REF_ID).get("NIE"));
-        assertEquals(1, blockchain.countInvalidBallots(REF_ID));
+        ReferendumDetailsResponse details = blockchain.getReferendumDetails(REF_ID);
+        assertEquals(2, details.results().get("TAK"));
+        assertEquals(1, details.results().get("NIE"));
+        assertEquals(1, details.invalidBallots());
+        assertTrue(details.chainValid());
+        assertEquals(tallyKeys.publicKeyBase64(), details.tallyPublicKey());
+        assertEquals(blockchain.getAdminPublicKey(REF_ID).getModulus().toString(), details.adminModulusN());
+        assertEquals(blockchain.getAdminPublicKey(REF_ID).getPublicExponent().toString(), details.adminPublicExponentE());
+        assertEquals(4, details.blocks().size());
     }
 
     @Test
@@ -277,7 +285,7 @@ public class FooProtocolSecurityTest {
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
         BigInteger cleanSig = signCommitment(generateValidVoterId("9905151234"), commitmentX);
         String encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", salt, blockchain.getTallyPublicKey()
+                "TAK", salt, tallyKeys.publicKey()
         );
 
         blockchain.submitBallot(REF_ID, commitmentX, cleanSig, encryptedOpening);
@@ -313,9 +321,9 @@ public class FooProtocolSecurityTest {
         RsaKeys firstRun = RsaKeys.loadOrGenerate(tempDir, "admin");
         RsaKeys secondRun = RsaKeys.loadOrGenerate(tempDir, "admin");
 
-        assertEquals(firstRun.modulusN(), secondRun.modulusN());
-        assertEquals(firstRun.publicExponentE(), secondRun.publicExponentE());
-        assertEquals(firstRun.privateExponentD(), secondRun.privateExponentD());
+        assertEquals(firstRun.publicKey().getModulus(), secondRun.publicKey().getModulus());
+        assertEquals(firstRun.publicKey().getPublicExponent(), secondRun.publicKey().getPublicExponent());
+        assertEquals(firstRun.privateKey().getPrivateExponent(), secondRun.privateKey().getPrivateExponent());
         assertEquals(firstRun.publicKeyFingerprint(), secondRun.publicKeyFingerprint());
 
         Path privateKeyPath = tempDir.resolve("admin-private.pem");
@@ -352,23 +360,23 @@ public class FooProtocolSecurityTest {
     void shouldDetectTamperedRevealedVoteInBlockchain() {
         int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
         blockchain.closePollsAndRevealAll(REF_ID);
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
 
         Block block = blockchain.getBlocks(REF_ID).get(idx);
         block.reveal("NIE", block.getRevealedSalt());
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
     void shouldDetectDeletedGenesisBlock() {
         castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
         castVote(generateValidVoterId("9511205432"), "NIE", "NIE");
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
 
         blockchain.getBlocks(REF_ID).remove(0);
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -411,7 +419,7 @@ public class FooProtocolSecurityTest {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
         BigInteger sigFromFirstRef = signCommitment(generateValidVoterId("9905151234"), commitmentX);
-        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, blockchain.getTallyPublicKey());
+        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, tallyKeys.publicKey());
 
         assertThrows(SecurityException.class,
                 () -> blockchain.submitBallot(secondRefId, commitmentX, sigFromFirstRef, encryptedOpening));
@@ -432,11 +440,11 @@ public class FooProtocolSecurityTest {
     void shouldDetectWipedRevealedVoteAfterPollsClosed() {
         int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
         blockchain.closePollsAndRevealAll(REF_ID);
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
 
         blockchain.getBlocks(REF_ID).get(idx).reveal(null, null);
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -446,7 +454,7 @@ public class FooProtocolSecurityTest {
 
         blockchain.getBlocks(REF_ID).get(idx).markInvalid("tampered");
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -454,26 +462,26 @@ public class FooProtocolSecurityTest {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment("MOZE", salt);
         BigInteger cleanSig = signCommitment(generateValidVoterId("9905151234"), commitmentX);
-        String encryptedOpening = VoteCommitment.encryptOpening("MOZE", salt, blockchain.getTallyPublicKey());
+        String encryptedOpening = VoteCommitment.encryptOpening("MOZE", salt, tallyKeys.publicKey());
 
         blockchain.closePollsAndRevealAll(REF_ID);
-        Block tampered = new Block(0, commitmentX, cleanSig, encryptedOpening, "0000000000000000");
+        Block tampered = new Block(blockchain.getReferendum(REF_ID), 0, commitmentX, cleanSig, encryptedOpening, "0000000000000000");
         tampered.reveal("MOZE", salt);
         blockchain.getBlocks(REF_ID).add(tampered);
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
     void shouldDetectForgedBlockWithInvalidAdminSignatureInChain() {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
-        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, blockchain.getTallyPublicKey());
-        Block forgedBlock = new Block(0, commitmentX, BigInteger.valueOf(999999), encryptedOpening, "0000000000000000");
+        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, tallyKeys.publicKey());
+        Block forgedBlock = new Block(blockchain.getReferendum(REF_ID), 0, commitmentX, BigInteger.valueOf(999999), encryptedOpening, "0000000000000000");
 
         blockchain.getBlocks(REF_ID).add(forgedBlock);
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -482,7 +490,7 @@ public class FooProtocolSecurityTest {
         BigInteger modulus = adminKey.getModulus();
         BigInteger exponent = adminKey.getPublicExponent();
         String encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
+                "TAK", VoteCommitment.generateSalt(), tallyKeys.publicKey()
         );
 
         // Attacker bypasses FDH on client side to obtain a raw textbook RSA signature on 2: sigOfTwo = 2^d mod N
@@ -517,13 +525,13 @@ public class FooProtocolSecurityTest {
     void shouldDetectValidVoteTamperedToInvalidAfterPollsClosed() {
         int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
         blockchain.closePollsAndRevealAll(REF_ID);
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
 
         Block block = blockchain.getBlocks(REF_ID).get(idx);
         block.reveal(null, null);
         block.markInvalid("corrupted payload format");
 
-        assertFalse(blockchain.isChainValid(REF_ID));
+        assertFalse(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test
@@ -536,7 +544,7 @@ public class FooProtocolSecurityTest {
 
         assertNull(referendum.getAdminPrivateKeyPem());
         assertNotNull(referendum.getAdminPublicKeyPem());
-        assertTrue(blockchain.isChainValid(REF_ID));
+        assertTrue(blockchain.getReferendumDetails(REF_ID).chainValid());
     }
 
     @Test

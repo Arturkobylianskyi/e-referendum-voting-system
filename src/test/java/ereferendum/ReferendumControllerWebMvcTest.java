@@ -361,12 +361,15 @@ class ReferendumControllerWebMvcTest {
 
     @Test
     void shouldExposeVerifiableCryptographicFieldsInBlockDto() throws Exception {
-        Block sealed = new Block(0, BigInteger.valueOf(255), BigInteger.valueOf(98765), "c2VhbGVk", "0000000000000000");
+        Referendum ref = new Referendum(
+                "Test", "Q?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
+        );
+        Block sealed = new Block(ref, 0, BigInteger.valueOf(255), BigInteger.valueOf(98765), "c2VhbGVk", "0000000000000000");
 
-        Block revealed = new Block(1, BigInteger.valueOf(256), BigInteger.valueOf(54321), "cmV2ZWFsZWQ=", sealed.getCurrentHash());
+        Block revealed = new Block(ref, 1, BigInteger.valueOf(256), BigInteger.valueOf(54321), "cmV2ZWFsZWQ=", sealed.getCurrentHash());
         revealed.reveal("TAK", "deadbeef");
 
-        Block invalid = new Block(2, BigInteger.valueOf(257), BigInteger.valueOf(12345), "aW52YWxpZA==", revealed.getCurrentHash());
+        Block invalid = new Block(ref, 2, BigInteger.valueOf(257), BigInteger.valueOf(12345), "aW52YWxpZA==", revealed.getCurrentHash());
         invalid.markInvalid("corrupted payload format");
 
         ReferendumDetailsResponse details = new ReferendumDetailsResponse(

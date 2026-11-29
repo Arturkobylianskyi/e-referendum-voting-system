@@ -1,7 +1,6 @@
 package ereferendum.crypto;
 
 import java.io.IOException;
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,8 +19,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * Holder for a 2048-bit RSA key pair with PEM persistence support,
- * providing direct access to BigInteger modulus and exponents.
+ * Holder for a 2048-bit RSA key pair with PEM persistence support.
  */
 public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
 
@@ -56,19 +54,6 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         RsaKeys generated = generate();
         saveToPem(generated, directory, publicPath, privatePath);
         return generated;
-    }
-
-
-    public BigInteger modulusN() {
-        return publicKey.getModulus();
-    }
-
-    public BigInteger publicExponentE() {
-        return publicKey.getPublicExponent();
-    }
-
-    public BigInteger privateExponentD() {
-        return privateKey.getPrivateExponent();
     }
 
     // Returns X.509 SPKI public key as Base64
