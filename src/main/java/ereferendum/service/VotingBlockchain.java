@@ -319,6 +319,7 @@ public class VotingBlockchain {
     }
 
     // Builds the full public state of a referendum in a single fetch of referendum and blocks
+    // shortcut: loads and verifies all blocks per request, paginate blocks and split audit when scaling to thousands of ballots
     public ReferendumDetailsResponse getReferendumDetails(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
         List<Block> blocks = getBlocks(referendumId);

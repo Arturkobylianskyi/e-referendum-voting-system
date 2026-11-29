@@ -47,6 +47,7 @@ eReferendumTest/
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/referendums` | Public | List all referendums |
+| `GET` | `/api/referendums/{id}/keys` | Public | Get lightweight metadata and public RSA keys for ballot submission |
 | `GET` | `/api/referendums/{id}` | Public | Get referendum details, public RSA keys, blocks, and results |
 | `POST` | `/api/referendums` | `ROLE_ADMIN` | Create a new referendum |
 | `POST` | `/api/referendums/{id}/authorize` | `ROLE_VOTER` | Verify voter eligibility and issue an RSA blind signature |
