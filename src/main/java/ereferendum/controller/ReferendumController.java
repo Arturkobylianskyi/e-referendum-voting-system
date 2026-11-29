@@ -82,7 +82,7 @@ public class ReferendumController {
                 id,
                 new BigInteger(request.commitmentX()),
                 new BigInteger(request.cleanSignature()),
-                new BigInteger(request.encryptedOpening())
+                request.encryptedOpening()
         );
 
         return new BallotSubmitResponse(blockIndex);

@@ -96,8 +96,8 @@ public class FooProtocolSecurityTest {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment(committedCandidate, salt);
         BigInteger cleanSig = signCommitment(voterId, commitmentX);
-        BigInteger encryptedOpening = VoteCommitment.encryptOpening(
-                encryptedCandidate, salt, blockchain.getTallyPubExponentE(), blockchain.getTallyModulusN()
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                encryptedCandidate, salt, blockchain.getTallyPublicKey()
         );
 
         return blockchain.submitBallot(REF_ID, commitmentX, cleanSig, encryptedOpening);
@@ -125,8 +125,8 @@ public class FooProtocolSecurityTest {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
         BigInteger forgedSignature = BigInteger.valueOf(999999999);
-        BigInteger encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", salt, blockchain.getTallyPubExponentE(), blockchain.getTallyModulusN()
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                "TAK", salt, blockchain.getTallyPublicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -172,9 +172,8 @@ public class FooProtocolSecurityTest {
         BigInteger fakeSignature = new BigInteger("123456789");
         BigInteger fakeCommitment = fakeSignature.modPow(admin.getPubExponentE(), admin.getModulusN());
 
-        BigInteger encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", VoteCommitment.generateSalt(),
-                blockchain.getTallyPubExponentE(), blockchain.getTallyModulusN()
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -183,9 +182,8 @@ public class FooProtocolSecurityTest {
 
     @Test
     void shouldRejectTrivialSignatureOne() {
-        BigInteger encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", VoteCommitment.generateSalt(),
-                blockchain.getTallyPubExponentE(), blockchain.getTallyModulusN()
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
         );
 
         assertThrows(SecurityException.class,
@@ -212,7 +210,7 @@ public class FooProtocolSecurityTest {
         assertThrows(SecurityException.class,
                 () -> castVote(generateValidVoterId("9511205432"), "NIE", "NIE"));
         assertThrows(SecurityException.class,
-                () -> blockchain.submitBallot(REF_ID, preSignedCommitment, preSignedSig, BigInteger.ONE));
+                () -> blockchain.submitBallot(REF_ID, preSignedCommitment, preSignedSig, "MTIzNDU="));
 
         assertEquals(1, blockchain.getBlocks(REF_ID).size());
     }
@@ -266,8 +264,8 @@ public class FooProtocolSecurityTest {
         String salt = VoteCommitment.generateSalt();
         BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
         BigInteger cleanSig = signCommitment(generateValidVoterId("9905151234"), commitmentX);
-        BigInteger encryptedOpening = VoteCommitment.encryptOpening(
-                "TAK", salt, blockchain.getTallyPubExponentE(), blockchain.getTallyModulusN()
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                "TAK", salt, blockchain.getTallyPublicKey()
         );
 
         blockchain.submitBallot(REF_ID, commitmentX, cleanSig, encryptedOpening);
@@ -283,7 +281,7 @@ public class FooProtocolSecurityTest {
 
         BigInteger commitmentX = VoteCommitment.createCommitment("NIE", VoteCommitment.generateSalt());
         BigInteger cleanSig = signCommitment(generateValidVoterId("9511205432"), commitmentX);
-        int corruptedIdx = blockchain.submitBallot(REF_ID, commitmentX, cleanSig, BigInteger.valueOf(12345));
+        int corruptedIdx = blockchain.submitBallot(REF_ID, commitmentX, cleanSig, "MTIzNDU=");
 
         blockchain.closePollsAndRevealAll(REF_ID);
 
@@ -309,18 +307,24 @@ public class FooProtocolSecurityTest {
     }
 
     @Test
-    void shouldEncryptAndDecryptNonAsciiVotesCorrectly() {
+    void shouldEncryptAndDecryptNonAsciiVotesWithOaepRandomization() {
         RsaKeys keys = RsaKeys.generate();
-        for (String vote : List.of("Tak", "Nie", "Żółć")) {
+        for (String vote : List.of("Так", "Ні", "Утримуюсь", "Żółć")) {
             String salt = VoteCommitment.generateSalt();
-            BigInteger encrypted = VoteCommitment.encryptOpening(
-                    vote, salt, keys.publicExponentE(), keys.modulusN()
-            );
-            String decrypted = VoteCommitment.decryptOpening(
-                    encrypted, keys.privateExponentD(), keys.modulusN()
-            );
-            assertEquals(vote + ":" + salt, decrypted);
+            String first = VoteCommitment.encryptOpening(vote, salt, keys.publicKey());
+            String second = VoteCommitment.encryptOpening(vote, salt, keys.publicKey());
+
+            assertNotEquals(first, second);
+            assertEquals(vote + ":" + salt, VoteCommitment.decryptOpening(first, keys.privateKey()));
+            assertEquals(vote + ":" + salt, VoteCommitment.decryptOpening(second, keys.privateKey()));
         }
+    }
+
+    @Test
+    void shouldRejectAnswerExceedingOaepByteLimit() {
+        String tooLongCyrillic = "Ї".repeat(65);
+        assertThrows(IllegalArgumentException.class,
+                () -> blockchain.createReferendum("Title", "Question?", List.of("Так", tooLongCyrillic)));
     }
 
     @Test

@@ -12,6 +12,8 @@ import ereferendum.repository.ReferendumRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Qualifier;
+import java.nio.charset.StandardCharsets;
+import java.security.interfaces.RSAPublicKey;
 
 import java.util.*;
 
@@ -26,6 +28,8 @@ import java.math.BigInteger;
 @Transactional(readOnly = true)
 public class VotingBlockchain {
 
+    // RSA-2048 OAEP (SHA-256) max plaintext is 190 bytes
+    private static final int MAX_ANSWER_UTF8_BYTES = 120;
     private static final String GENESIS_PREV_HASH = "0000000000000000";
 
     private final BigInteger adminModulus;
@@ -50,12 +54,8 @@ public class VotingBlockchain {
         this.blockRepository = blockRepository;
     }
 
-    public BigInteger getTallyModulusN() {
-        return tallyKeys.modulusN();
-    }
-
-    public BigInteger getTallyPubExponentE() {
-        return tallyKeys.publicExponentE();
+    public RSAPublicKey getTallyPublicKey() {
+        return tallyKeys.publicKey();
     }
 
     // Validates inputs, trims whitespace, and creates a new open referendum in the database
@@ -78,7 +78,11 @@ public class VotingBlockchain {
             if (answer == null || answer.isBlank() || answer.contains(":")) {
                 throw new IllegalArgumentException("Invalid answer: " + answer);
             }
-            normalized.add(answer.trim());
+            String trimmed = answer.trim();
+            if (trimmed.getBytes(StandardCharsets.UTF_8).length > MAX_ANSWER_UTF8_BYTES) {
+                throw new IllegalArgumentException("Answer exceeds maximum UTF-8 byte length");
+            }
+            normalized.add(trimmed);
         }
         if (new HashSet<>(normalized).size() != normalized.size()) {
             throw new IllegalArgumentException("Answer must not repeat");
@@ -119,7 +123,11 @@ public class VotingBlockchain {
 
     // Verifies Admin's RSA signature on the commitment and appends the sealed ballot as a new block
     @Transactional
-    public int submitBallot(Long referendumId, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening) throws SecurityException {
+    public int submitBallot(Long referendumId, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening) throws SecurityException {
+        if (encryptedOpening == null || encryptedOpening.isBlank()) {
+            throw new IllegalArgumentException("Encrypted opening cannot be blank");
+        }
+
         verifyBallotSignature(commitmentX, cleanSignature);
 
         Referendum referendum = getReferendumForUpdate(referendumId);
@@ -163,7 +171,7 @@ public class VotingBlockchain {
     private void revealBlock(Block block, List<String> allowedAnswers) {
         try {
             String decryptedPayload = VoteCommitment.decryptOpening(
-                    block.getEncryptedOpening(), tallyKeys.privateExponentD(), tallyKeys.modulusN()
+                    block.getEncryptedOpening(), tallyKeys.privateKey()
             );
 
             String[] parts = decryptedPayload.split(":", 2);
@@ -286,8 +294,7 @@ public class VotingBlockchain {
                 List.copyOf(referendum.getAllowedAnswers()),
                 adminModulus.toString(),
                 adminPublicExponent.toString(),
-                tallyKeys.modulusN().toString(),
-                tallyKeys.publicExponentE().toString(),
+                tallyKeys.publicKeyBase64(),
                 isChainValid(blocks),
                 countVotes(referendum, blocks),
                 countInvalidBallots(blocks),

@@ -77,7 +77,7 @@ class ReferendumControllerWebMvcTest {
 
     @Test
     void shouldAllowAnonymousBallotSubmission() throws Exception {
-        when(blockchain.submitBallot(eq(1L), eq(BigInteger.valueOf(111)), eq(BigInteger.valueOf(222)), eq(BigInteger.valueOf(333))))
+        when(blockchain.submitBallot(eq(1L), eq(BigInteger.valueOf(111)), eq(BigInteger.valueOf(222)), eq("YWJjMTIz")))
                 .thenReturn(0);
 
         mockMvc.perform(post("/api/referendums/1/ballots")
@@ -86,7 +86,7 @@ class ReferendumControllerWebMvcTest {
                                 {
                                   "commitmentX": "111",
                                   "cleanSignature": "222",
-                                  "encryptedOpening": "333"
+                                  "encryptedOpening": "YWJjMTIz"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -242,7 +242,7 @@ class ReferendumControllerWebMvcTest {
         mockJwt("admin-token", "admin-1", "ADMIN");
         ReferendumDetailsResponse details = new ReferendumDetailsResponse(
                 1L, "Test", "Q?", false, List.of("TAK", "NIE"),
-                "1", "2", "3", "4", true, Map.of("TAK", 1, "NIE", 0), 0, List.of()
+                "1", "2", "dGFsbHlQdWJsaWNLZXk=", true, Map.of("TAK", 1, "NIE", 0), 0, List.of()
         );
         when(blockchain.getReferendumDetails(1L)).thenReturn(details);
 
@@ -296,5 +296,20 @@ class ReferendumControllerWebMvcTest {
         mockMvc.perform(get("/api/referendums/404"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Not Found"));
+    }
+
+    @Test
+    void shouldReturn400WhenEncryptedOpeningIsNotBase64() throws Exception {
+        mockMvc.perform(post("/api/referendums/1/ballots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "commitmentX": "111",
+                                  "cleanSignature": "222",
+                                  "encryptedOpening": "not valid base64!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.encryptedOpening").exists());
     }
 }

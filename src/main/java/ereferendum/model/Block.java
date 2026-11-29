@@ -41,8 +41,8 @@ public class Block{
     @Column(precision = 700, nullable = false)
     private BigInteger cleanSignature;
 
-    @Column(precision = 700, nullable = false)
-    private BigInteger encryptedOpening;
+    @Column(length = 512, nullable = false)
+    private String encryptedOpening;
 
     @Column(nullable = false)
     private String previousHash;
@@ -59,23 +59,23 @@ public class Block{
 
 
 
-    public Block(int index, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening, String previousHash){
+    public Block(int index, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening, String previousHash) {
         this.index = index;
-        this.commitmentX =commitmentX;
+        this.commitmentX = commitmentX;
         this.cleanSignature = cleanSignature;
         this.encryptedOpening = encryptedOpening;
         this.previousHash = previousHash;
         this.currentHash = calculateHash();
     }
 
-    public Block(Referendum referendum, int index, BigInteger commitmentX, BigInteger cleanSignature, BigInteger encryptedOpening, String previousHash){
+    public Block(Referendum referendum, int index, BigInteger commitmentX, BigInteger cleanSignature, String encryptedOpening, String previousHash) {
         this(index, commitmentX, cleanSignature, encryptedOpening, previousHash);
-        this.referendum =  referendum;
+        this.referendum = referendum;
     }
 
     // Computes SHA-256 hash of the block's immutable fields
     public String calculateHash() {
-        String blockData = index + ":" + commitmentX.toString(16) + ":" + cleanSignature.toString(16) + ":" + encryptedOpening.toString(16);
+        String blockData = index + ":" + commitmentX.toString(16) + ":" + cleanSignature.toString(16) + ":" + encryptedOpening;
         return VoteCommitment.createCommitment(blockData, previousHash).toString(16);
     }
 

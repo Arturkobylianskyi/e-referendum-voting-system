@@ -13,8 +13,7 @@ import java.util.Map;
  * @param allowedAnswers
  * @param adminModulusN
  * @param adminPublicExponentE
- * @param tallyModulusN
- * @param tallyPublicExponentE
+ * @param tallyPublicKey
  * @param chainValid
  * @param results
  * @param invalidBallots
@@ -28,8 +27,7 @@ public record ReferendumDetailsResponse(
         List<String> allowedAnswers,
         String adminModulusN,
         String adminPublicExponentE,
-        String tallyModulusN,
-        String tallyPublicExponentE,
+        String tallyPublicKey,
         boolean chainValid,
         Map<String, Integer> results,
         int invalidBallots,

@@ -104,4 +104,9 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
     public BigInteger privateExponentD() {
         return privateKey.getPrivateExponent();
     }
+
+    // Returns X.509 SPKI public key as Base64
+    public String publicKeyBase64() {
+        return Base64.getEncoder().encodeToString(publicKey.getEncoded());
+    }
 }

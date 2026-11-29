@@ -20,8 +20,8 @@ public record BallotSubmitRequest(
         String cleanSignature,
 
         @NotBlank(message = "Encrypted opening is required")
-        @Size(max = 700, message = "Encrypted opening exceeds maximum length")
-        @Pattern(regexp = "\\d+", message = "Encrypted opening must be a positive integer")
+        @Size(max = 512, message = "Encrypted opening exceeds maximum length")
+        @Pattern(regexp = "^[A-Za-z0-9+/=]+$", message = "Encrypted opening must be valid Base64")
         String encryptedOpening
 ) {
 }
