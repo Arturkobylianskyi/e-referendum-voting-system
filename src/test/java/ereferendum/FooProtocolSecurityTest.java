@@ -2,6 +2,7 @@ package ereferendum;
 
 import ereferendum.crypto.BlindSignatureMath;
 import ereferendum.crypto.VoteCommitment;
+import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
 import ereferendum.model.VoterAuthorization;
@@ -230,7 +231,7 @@ public class FooProtocolSecurityTest {
         blockchain.closePollsAndRevealAll(REF_ID);
 
         assertFalse(blockchain.getReferendum(REF_ID).isPollsOpen());
-        assertThrows(IllegalStateException.class, () -> blockchain.closePollsAndRevealAll(REF_ID));
+        assertThrows(ReferendumStateException.class, () -> blockchain.closePollsAndRevealAll(REF_ID));
     }
 
     @Test

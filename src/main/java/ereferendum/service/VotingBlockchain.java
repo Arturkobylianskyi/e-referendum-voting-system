@@ -5,6 +5,7 @@ import ereferendum.crypto.RsaKeys;
 import ereferendum.crypto.VoteCommitment;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.ReferendumDetailsResponse;
+import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
 import ereferendum.repository.BlockRepository;
@@ -165,7 +166,7 @@ public class VotingBlockchain {
     public void closePollsAndRevealAll(Long referendumId) {
         Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
-            throw new IllegalStateException("Polls are already closed");
+            throw new ReferendumStateException("Polls are already closed");
         }
         if (!tallyKeys.publicKeyFingerprint().equals(referendum.getTallyPublicKeyFingerprint())) {
             throw new IllegalStateException("Active Tally RSA key does not match referendum key fingerprint");

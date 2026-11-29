@@ -1,5 +1,7 @@
 package ereferendum.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,8 @@ import java.util.NoSuchElementException;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // Returns 400 Bad Request when input arguments or referendum parameters are invalid
     @ExceptionHandler(IllegalArgumentException.class)
@@ -57,8 +61,8 @@ public class GlobalExceptionHandler {
     }
 
     // Returns 409 Conflict when an operation violates the current referendum state
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<Map<String, String>> handleIllegalStateException(IllegalStateException ex) {
+    @ExceptionHandler(ReferendumStateException.class)
+    public ResponseEntity<Map<String, String>> handleReferendumStateException(ReferendumStateException ex) {
         return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
     }
 
@@ -66,6 +70,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         return errorResponse(HttpStatus.CONFLICT, "Operation conflicted with existing data");
+    }
+
+    // Returns 500 Internal Server Error for unexpected internal state failures without leaking details
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalStateException(IllegalStateException ex) {
+        log.error("Unexpected internal state error", ex);
+        return errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
     private ResponseEntity<Map<String, String>> errorResponse(HttpStatus status, String message) {

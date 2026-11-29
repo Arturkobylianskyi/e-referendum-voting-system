@@ -6,6 +6,7 @@ import ereferendum.crypto.RsaKeys;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.exception.GlobalExceptionHandler;
+import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
 import ereferendum.service.ElectionAdmin;
@@ -26,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,6 +38,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -238,13 +242,26 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldReturn409WhenClosingAlreadyClosedReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        doThrow(new IllegalStateException("Polls are already closed"))
+        doThrow(new ReferendumStateException("Polls are already closed"))
                 .when(blockchain).closePollsAndRevealAll(1L);
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Polls are already closed"));
+    }
+
+    @Test
+    void shouldReturn500WithoutLeakingDetailsOnInternalKeyError() throws Exception {
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        doThrow(new IllegalStateException("Failed to decode RSA private key from PEM"))
+                .when(blockchain).closePollsAndRevealAll(1L);
+
+        mockMvc.perform(post("/api/referendums/1/close")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("Internal server error"))
+                .andExpect(content().string(not(containsString("PEM"))));
     }
 
     @Test
