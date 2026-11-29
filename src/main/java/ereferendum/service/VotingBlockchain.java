@@ -206,12 +206,14 @@ public class VotingBlockchain {
         }
     }
 
-    // Audits the referendum's blockchain by recalculating each block's hash and verifying previousHash links
+    // Audits the referendum's blockchain: hash links, Admin RSA signatures, and post-close reveal integrity
     public boolean isChainValid(Long referendumId) {
-        return isChainValid(getBlocks(referendumId));
+        Referendum referendum = getReferendum(referendumId);
+        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
+        return isChainValid(referendum, adminPublicKey, getBlocks(referendumId));
     }
 
-    private boolean isChainValid(List<Block> blocks) {
+    private boolean isChainValid(Referendum referendum, RSAPublicKey adminPublicKey, List<Block> blocks) {
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
 
@@ -230,20 +232,51 @@ public class VotingBlockchain {
                 return false;
             }
 
-            if (!isRevealedCommitmentValid(current)) {
+            if (!isBlockSignatureValid(current, adminPublicKey)) {
+                return false;
+            }
+
+            if (!isBlockRevealStateValid(current, referendum)) {
                 return false;
             }
         }
         return true;
     }
 
-    private boolean isRevealedCommitmentValid(Block block) {
+    private boolean isBlockSignatureValid(Block block, RSAPublicKey adminPublicKey) {
+        BigInteger commitmentX = block.getCommitmentX();
+        BigInteger cleanSignature = block.getCleanSignature();
+        BigInteger adminModulus = adminPublicKey.getModulus();
+
+        if (commitmentX == null || commitmentX.signum() <= 0 || commitmentX.bitLength() > 256) {
+            return false;
+        }
+        if (cleanSignature == null
+                || cleanSignature.compareTo(BigInteger.ONE) <= 0
+                || cleanSignature.compareTo(adminModulus) >= 0) {
+            return false;
+        }
+        return BlindSignatureMath.verifySignature(
+                commitmentX, cleanSignature, adminPublicKey.getPublicExponent(), adminModulus
+        );
+    }
+
+    private boolean isBlockRevealStateValid(Block block, Referendum referendum) {
         String candidate = block.getRevealedCandidate();
         String salt = block.getRevealedSalt();
-        if (candidate == null && salt == null) {
-            return true;
+
+        if (referendum.isPollsOpen()) {
+            return !block.isInvalid() && candidate == null && salt == null;
         }
+
+        if (block.isInvalid()) {
+            return candidate == null && salt == null;
+        }
+
         if (candidate == null || candidate.isBlank() || salt == null || salt.isBlank()) {
+            return false;
+        }
+        if (!referendum.getAllowedAnswers().contains(candidate)) {
             return false;
         }
         return VoteCommitment.verifyCommitment(block.getCommitmentX(), candidate, salt);
@@ -302,7 +335,7 @@ public class VotingBlockchain {
                 adminPublicKey.getModulus().toString(),
                 adminPublicKey.getPublicExponent().toString(),
                 tallyKeys.publicKeyBase64(),
-                isChainValid(blocks),
+                isChainValid(referendum, adminPublicKey, blocks),
                 countVotes(referendum, blocks),
                 countInvalidBallots(blocks),
                 blockDtos

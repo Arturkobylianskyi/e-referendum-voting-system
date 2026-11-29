@@ -409,4 +409,52 @@ public class FooProtocolSecurityTest {
 
         assertNotNull(admin.authorizeAndSign(REF_ID, voterId, BigInteger.valueOf(77777)));
     }
+
+    @Test
+    void shouldDetectWipedRevealedVoteAfterPollsClosed() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        blockchain.closePollsAndRevealAll(REF_ID);
+        assertTrue(blockchain.isChainValid(REF_ID));
+
+        blockchain.getBlocks(REF_ID).get(idx).reveal(null, null);
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
+
+    @Test
+    void shouldDetectContradictoryInvalidAndRevealedBlockState() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        blockchain.closePollsAndRevealAll(REF_ID);
+
+        blockchain.getBlocks(REF_ID).get(idx).markInvalid("tampered");
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
+
+    @Test
+    void shouldDetectRevealedAnswerNotInAllowedAnswers() {
+        String salt = VoteCommitment.generateSalt();
+        BigInteger commitmentX = VoteCommitment.createCommitment("MOZE", salt);
+        BigInteger cleanSig = signCommitment(generateValidVoterId("9905151234"), commitmentX);
+        String encryptedOpening = VoteCommitment.encryptOpening("MOZE", salt, blockchain.getTallyPublicKey());
+
+        blockchain.closePollsAndRevealAll(REF_ID);
+        Block tampered = new Block(0, commitmentX, cleanSig, encryptedOpening, "0000000000000000");
+        tampered.reveal("MOZE", salt);
+        blockchain.getBlocks(REF_ID).add(tampered);
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
+
+    @Test
+    void shouldDetectForgedBlockWithInvalidAdminSignatureInChain() {
+        String salt = VoteCommitment.generateSalt();
+        BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
+        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, blockchain.getTallyPublicKey());
+        Block forgedBlock = new Block(0, commitmentX, BigInteger.valueOf(999999), encryptedOpening, "0000000000000000");
+
+        blockchain.getBlocks(REF_ID).add(forgedBlock);
+
+        assertFalse(blockchain.isChainValid(REF_ID));
+    }
 }
