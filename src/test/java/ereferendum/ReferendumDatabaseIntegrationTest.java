@@ -33,6 +33,7 @@ import java.math.BigInteger;
 import java.nio.file.Path;
 import java.security.interfaces.RSAPublicKey;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -202,13 +203,71 @@ class ReferendumDatabaseIntegrationTest {
         assertEquals(1, blockRepository.findByReferendumIdOrderByIndexAsc(ref.getId()).size());
     }
 
+    @Test
+    void shouldPreserveChainIntegrityUnderConcurrentDistinctBallotSubmissions() throws Exception {
+        Referendum ref = blockchain.createReferendum("Concurrent Ref", "Question?", List.of("TAK", "NIE"));
+        RSAPublicKey adminKey = blockchain.getAdminPublicKey(ref.getId());
+
+        List<String> votes = List.of("TAK", "NIE", "TAK", "NIE");
+        List<String> salts = new ArrayList<>();
+        List<BigInteger> commitments = new ArrayList<>();
+        List<BigInteger> masks = new ArrayList<>();
+        List<Callable<BigInteger>> authActions = new ArrayList<>();
+
+        for (int i = 0; i < votes.size(); i++) {
+            String voterId = "distinct-voter-" + i;
+            String salt = VoteCommitment.generateSalt();
+            BigInteger commitmentX = VoteCommitment.createCommitment(votes.get(i), salt);
+            BigInteger mask = BlindSignatureMath.generateBlindFactor(adminKey.getModulus());
+            BigInteger blindedMsg = BlindSignatureMath.blind(
+                    commitmentX, mask, adminKey.getPublicExponent(), adminKey.getModulus()
+            );
+
+            salts.add(salt);
+            commitments.add(commitmentX);
+            masks.add(mask);
+            authActions.add(() -> admin.authorizeAndSign(ref.getId(), voterId, blindedMsg));
+        }
+
+        List<BigInteger> blindSigs = runConcurrently(authActions);
+        assertEquals(4, blindSigs.size());
+        assertEquals(4, authRepository.count());
+
+        List<Callable<Integer>> submitActions = new ArrayList<>();
+        for (int i = 0; i < votes.size(); i++) {
+            BigInteger commitmentX = commitments.get(i);
+            BigInteger cleanSig = BlindSignatureMath.unblind(blindSigs.get(i), masks.get(i), adminKey.getModulus());
+            String encryptedOpening = VoteCommitment.encryptOpening(votes.get(i), salts.get(i), tallyKeys.publicKey());
+            submitActions.add(() -> blockchain.submitBallot(ref.getId(), commitmentX, cleanSig, encryptedOpening));
+        }
+
+        List<Integer> acceptedIndices = runConcurrently(submitActions);
+        assertEquals(4, acceptedIndices.size());
+        assertEquals(List.of(0, 1, 2, 3), acceptedIndices.stream().sorted().toList());
+
+        List<Block> persistedBlocks = blockRepository.findByReferendumIdOrderByIndexAsc(ref.getId());
+        assertEquals(List.of(0, 1, 2, 3), persistedBlocks.stream().map(Block::getIndex).toList());
+        assertTrue(blockchain.getReferendumDetails(ref.getId()).chainValid());
+
+        ReferendumDetailsResponse closed = blockchain.closePollsAndRevealAll(ref.getId());
+        assertTrue(closed.chainValid());
+        assertEquals(Map.of("TAK", 2, "NIE", 2), closed.results());
+        assertEquals(0, closed.invalidBallots());
+        assertTrue(blockchain.getReferendumDetails(ref.getId()).chainValid());
+    }
+
     private <T> List<T> runConcurrently(int threads, Callable<T> action) throws Exception {
+        return runConcurrently(Collections.nCopies(threads, action));
+    }
+
+    private <T> List<T> runConcurrently(List<Callable<T>> actions) throws Exception {
+        int threads = actions.size();
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<T>> futures = new ArrayList<>();
 
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
-            for (int i = 0; i < threads; i++) {
+            for (Callable<T> action : actions) {
                 futures.add(pool.submit(() -> {
                     ready.countDown();
                     assertTrue(start.await(5, TimeUnit.SECONDS));
