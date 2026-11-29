@@ -12,7 +12,7 @@ services:
       - postgres_data:/var/lib/postgresql
 
   keycloak:
-    image: quay.io/keycloak/keycloak:latest
+    image: quay.io/keycloak/keycloak:26.8.2
     container_name: ereferendum-keycloak
     command: start-dev --import-realm
     environment:
