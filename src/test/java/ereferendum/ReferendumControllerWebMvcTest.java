@@ -315,4 +315,20 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details.encryptedOpening").exists());
     }
+
+    @Test
+    void shouldReturn400WhenJsonBodyIsMalformed() throws Exception {
+        mockMvc.perform(post("/api/referendums/1/ballots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{bad"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Malformed request payload or parameter"));
+    }
+
+    @Test
+    void shouldReturn400WhenReferendumIdIsNotNumeric() throws Exception {
+        mockMvc.perform(get("/api/referendums/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Malformed request payload or parameter"));
+    }
 }
