@@ -17,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 
-import java.security.interfaces.RSAPublicKey;
 import java.math.BigInteger;
 import java.security.interfaces.RSAPublicKey;
 import java.util.*;
@@ -74,9 +73,9 @@ public class FooProtocolSecurityTest {
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
-
-        // NEW: імітуємо findByIdForUpdate так само, як findById
         when(referendumRepository.findByIdForUpdate(REF_ID)).thenReturn(Optional.of(referendum));
+        when(referendumRepository.findAdminPublicKeyPemById(REF_ID))
+                .thenReturn(Optional.of(referendum.getAdminPublicKeyPem()));
     }
 
     // Helper valid voterId generator
@@ -383,6 +382,8 @@ public class FooProtocolSecurityTest {
         Referendum secondReferendum = blockchain.createReferendum("Referendum #2", "Other question?", ANSWERS);
         when(referendumRepository.findById(secondRefId)).thenReturn(Optional.of(secondReferendum));
         when(referendumRepository.findByIdForUpdate(secondRefId)).thenReturn(Optional.of(secondReferendum));
+        when(referendumRepository.findAdminPublicKeyPemById(secondRefId))
+                .thenReturn(Optional.of(secondReferendum.getAdminPublicKeyPem()));
 
         assertNotEquals(
                 blockchain.getAdminPublicKey(REF_ID).getModulus(),

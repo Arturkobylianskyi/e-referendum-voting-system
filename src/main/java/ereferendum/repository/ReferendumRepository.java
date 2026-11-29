@@ -16,4 +16,7 @@ public interface ReferendumRepository extends JpaRepository<Referendum, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Referendum r WHERE r.id = :id")
     Optional<Referendum> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT r.adminPublicKeyPem FROM Referendum r WHERE r.id = :id")
+    Optional<String> findAdminPublicKeyPemById(@Param("id") Long id);
 }

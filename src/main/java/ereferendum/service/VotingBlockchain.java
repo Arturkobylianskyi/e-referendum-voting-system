@@ -53,7 +53,9 @@ public class VotingBlockchain {
     }
 
     public RSAPublicKey getAdminPublicKey(Long referendumId) {
-        return RsaKeys.publicKeyFromPem(getReferendum(referendumId).getAdminPublicKeyPem());
+        String publicKeyPem = referendumRepository.findAdminPublicKeyPemById(referendumId)
+                .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
+        return RsaKeys.publicKeyFromPem(publicKeyPem);
     }
 
     // Validates inputs, trims whitespace, and creates a new open referendum in the database
