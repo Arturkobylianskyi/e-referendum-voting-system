@@ -2,6 +2,7 @@ package ereferendum;
 
 import ereferendum.crypto.BlindSignatureMath;
 import ereferendum.crypto.VoteCommitment;
+import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
@@ -591,5 +592,21 @@ public class FooProtocolSecurityTest {
 
         verify(referendumRepository).findByIdForShare(REF_ID);
         verify(referendumRepository, never()).findById(REF_ID);
+    }
+
+    @Test
+    void shouldReturnFullDetailsFromCloseWithoutRefetching() {
+        castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        castVote(generateValidVoterId("9511205432"), "TAK", "NIE");
+
+        ReferendumDetailsResponse response = blockchain.closePollsAndRevealAll(REF_ID);
+
+        assertFalse(response.pollsOpen());
+        assertTrue(response.chainValid());
+        assertEquals(Map.of("TAK", 1, "NIE", 0), response.results());
+        assertEquals(1, response.invalidBallots());
+        assertEquals(2, response.blocks().size());
+        verify(referendumRepository, never()).findById(REF_ID);
+        verify(blockRepository, times(1)).findByReferendumIdOrderByIndexAsc(REF_ID);
     }
 }

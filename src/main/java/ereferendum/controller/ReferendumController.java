@@ -93,7 +93,6 @@ public class ReferendumController {
     @Operation(summary = "Close referendum polls and reveal all ballots (ADMIN)")
     @SecurityRequirement(name = "bearerAuth")
     public ReferendumDetailsResponse closeReferendum(@PathVariable Long id) {
-        blockchain.closePollsAndRevealAll(id);
-        return blockchain.getReferendumDetails(id);
+        return blockchain.closePollsAndRevealAll(id);
     }
 }

@@ -32,7 +32,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -242,8 +242,8 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldReturn409WhenClosingAlreadyClosedReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        doThrow(new ReferendumStateException("Polls are already closed"))
-                .when(blockchain).closePollsAndRevealAll(1L);
+        when(blockchain.closePollsAndRevealAll(1L))
+                .thenThrow(new ReferendumStateException("Polls are already closed"));
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
@@ -254,8 +254,8 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldReturn500WithoutLeakingDetailsOnInternalKeyError() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        doThrow(new IllegalStateException("Failed to decode RSA private key from PEM"))
-                .when(blockchain).closePollsAndRevealAll(1L);
+        when(blockchain.closePollsAndRevealAll(1L))
+                .thenThrow(new IllegalStateException("Failed to decode RSA private key from PEM"));
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
@@ -271,13 +271,16 @@ class ReferendumControllerWebMvcTest {
                 1L, "Test", "Q?", false, List.of("TAK", "NIE"),
                 "1", "2", "dGFsbHlQdWJsaWNLZXk=", true, Map.of("TAK", 1, "NIE", 0), 0, List.of()
         );
-        when(blockchain.getReferendumDetails(1L)).thenReturn(details);
+        when(blockchain.closePollsAndRevealAll(1L)).thenReturn(details);
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pollsOpen").value(false))
                 .andExpect(jsonPath("$.results.TAK").value(1));
+
+        verify(blockchain).closePollsAndRevealAll(1L);
+        verify(blockchain, never()).getReferendumDetails(any());
     }
 
     @Test

@@ -161,9 +161,9 @@ public class VotingBlockchain {
         return newIndex;
     }
 
-    // Closes voting for the referendum and triggers automatic decryption of all its stored ballots
+    // Closes voting for the referendum, decrypts all stored ballots, and returns the final public state
     @Transactional
-    public void closePollsAndRevealAll(Long referendumId) {
+    public ReferendumDetailsResponse closePollsAndRevealAll(Long referendumId) {
         Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
             throw new ReferendumStateException("Polls are already closed");
@@ -180,6 +180,7 @@ public class VotingBlockchain {
             revealBlock(block, referendum.getAllowedAnswers());
         }
         blockRepository.saveAll(blocks);
+        return buildReferendumDetails(referendum, blocks);
     }
 
     private record DecryptedOpening(String candidate, String salt, String invalidReason) {}
@@ -321,8 +322,12 @@ public class VotingBlockchain {
     // Builds the full public state of a referendum in a single fetch of referendum and blocks
     public ReferendumDetailsResponse getReferendumDetails(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
-        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
         List<Block> blocks = getBlocks(referendumId);
+        return buildReferendumDetails(referendum, blocks);
+    }
+
+    private ReferendumDetailsResponse buildReferendumDetails(Referendum referendum, List<Block> blocks) {
+        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
         List<BlockDto> blockDtos = blocks.stream()
                 .map(BlockDto::from)
                 .toList();
