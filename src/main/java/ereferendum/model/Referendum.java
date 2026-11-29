@@ -1,5 +1,6 @@
 package ereferendum.model;
 
+import ereferendum.crypto.RsaKeys;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,10 +11,10 @@ import java.util.List;
 
 /**
  * Represents a single referendum stored in PostgreSQL with its title,
- * question, allowed answers, and open/closed status
+ * question, allowed answers, open/closed status, and dedicated Admin RSA key pair
  */
 @Entity
-@Table(name="referendum")
+@Table(name = "referendum")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Referendum {
@@ -32,52 +33,25 @@ public class Referendum {
     private boolean pollsOpen = true;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "referendum_answers", joinColumns = @JoinColumn(name="referendum_id"))
-    @Column(name="answer", nullable = false)
+    @CollectionTable(name = "referendum_answers", joinColumns = @JoinColumn(name = "referendum_id"))
+    @Column(name = "answer", nullable = false)
     private List<String> allowedAnswers;
 
-    public Referendum(String title, String question, List<String> allowedAnswers){
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String adminPublicKeyPem;
+
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String adminPrivateKeyPem;
+
+    public Referendum(String title, String question, List<String> allowedAnswers, RsaKeys adminKeys) {
         this.title = title;
         this.question = question;
         this.allowedAnswers = new ArrayList<>(allowedAnswers);
+        this.adminPublicKeyPem = adminKeys.publicKeyPem();
+        this.adminPrivateKeyPem = adminKeys.privateKeyPem();
     }
 
-    public void closePolls(){
+    public void closePolls() {
         this.pollsOpen = false;
     }
-
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

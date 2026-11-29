@@ -55,43 +55,6 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         return generated;
     }
 
-    private static RsaKeys loadFromPem(Path publicPath, Path privatePath) {
-        try {
-            byte[] pubBytes = decodePem(Files.readString(publicPath, StandardCharsets.UTF_8));
-            byte[] privBytes = decodePem(Files.readString(privatePath, StandardCharsets.UTF_8));
-
-            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
-            RSAPublicKey publicKey = (RSAPublicKey) keyFactory.generatePublic(new X509EncodedKeySpec(pubBytes));
-            RSAPrivateKey privateKey = (RSAPrivateKey) keyFactory.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
-            return new RsaKeys(publicKey, privateKey);
-        } catch (IOException | GeneralSecurityException e) {
-            throw new IllegalStateException("Failed to load RSA keys from PEM files", e);
-        }
-    }
-
-    private static void saveToPem(RsaKeys keys, Path directory, Path publicPath, Path privatePath) {
-        try {
-            Files.createDirectories(directory);
-            Files.writeString(publicPath, encodePem("PUBLIC KEY", keys.publicKey().getEncoded()), StandardCharsets.UTF_8);
-            Files.writeString(privatePath, encodePem("PRIVATE KEY", keys.privateKey().getEncoded()), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to persist RSA keys to PEM files", e);
-        }
-    }
-
-    private static String encodePem(String type, byte[] derBytes) {
-        String base64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8))
-                .encodeToString(derBytes);
-        return "-----BEGIN " + type + "-----\n" + base64 + "\n-----END " + type + "-----\n";
-    }
-
-    private static byte[] decodePem(String pem) {
-        String cleaned = pem
-                .replaceAll("-----BEGIN [A-Z ]+-----", "")
-                .replaceAll("-----END [A-Z ]+-----", "")
-                .replaceAll("\\s", "");
-        return Base64.getDecoder().decode(cleaned);
-    }
 
     public BigInteger modulusN() {
         return publicKey.getModulus();
@@ -108,5 +71,70 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
     // Returns X.509 SPKI public key as Base64
     public String publicKeyBase64() {
         return Base64.getEncoder().encodeToString(publicKey.getEncoded());
+    }
+
+    public static RSAPublicKey publicKeyFromPem(String publicPem) {
+        try {
+            byte[] pubBytes = decodePem(publicPem);
+            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+            return (RSAPublicKey) keyFactory.generatePublic(new X509EncodedKeySpec(pubBytes));
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            throw new IllegalStateException("Failed to decode RSA public key from PEM", e);
+        }
+    }
+
+    public static RSAPrivateKey privateKeyFromPem(String privatePem) {
+        try {
+            byte[] privBytes = decodePem(privatePem);
+            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+            return (RSAPrivateKey) keyFactory.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            throw new IllegalStateException("Failed to decode RSA private key from PEM", e);
+        }
+    }
+
+    private static RsaKeys loadFromPem(Path publicPath, Path privatePath) {
+        try {
+            String pubPem = Files.readString(publicPath, StandardCharsets.UTF_8);
+            String privPem = Files.readString(privatePath, StandardCharsets.UTF_8);
+            return new RsaKeys(publicKeyFromPem(pubPem), privateKeyFromPem(privPem));
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load RSA keys from PEM files", e);
+        }
+    }
+
+    private static void saveToPem(RsaKeys keys, Path directory, Path publicPath, Path privatePath) {
+        try {
+            Files.createDirectories(directory);
+            Files.writeString(publicPath, keys.publicKeyPem(), StandardCharsets.UTF_8);
+            Files.writeString(privatePath, keys.privateKeyPem(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to persist RSA keys to PEM files", e);
+        }
+    }
+
+    private static String encodePem(String type, byte[] derBytes) {
+        String base64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.UTF_8))
+                .encodeToString(derBytes);
+        return "-----BEGIN " + type + "-----\n" + base64 + "\n-----END " + type + "-----\n";
+    }
+
+    private static byte[] decodePem(String pem) {
+        if (pem == null || pem.isBlank()) {
+            throw new IllegalArgumentException("PEM content cannot be blank");
+        }
+        String cleaned = pem
+                .replaceAll("-----BEGIN [A-Z ]+-----", "")
+                .replaceAll("-----END [A-Z ]+-----", "")
+                .replaceAll("\\s", "");
+        return Base64.getDecoder().decode(cleaned);
+    }
+
+    public String publicKeyPem() {
+        return encodePem("PUBLIC KEY", publicKey.getEncoded());
+    }
+
+    public String privateKeyPem() {
+        return encodePem("PRIVATE KEY", privateKey.getEncoded());
     }
 }

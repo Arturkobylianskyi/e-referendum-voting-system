@@ -17,7 +17,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 
+import java.security.interfaces.RSAPublicKey;
 import java.math.BigInteger;
+import java.security.interfaces.RSAPublicKey;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,12 +31,13 @@ public class FooProtocolSecurityTest {
     private static final Long REF_ID = 1L;
     private static final List<String> ANSWERS = List.of("TAK", "NIE");
 
+    private ReferendumRepository referendumRepository;
     private ElectionAdmin admin;
     private VotingBlockchain blockchain;
 
     @BeforeEach
     void setUp() {
-        ReferendumRepository referendumRepository = mock(ReferendumRepository.class);
+        referendumRepository = mock(ReferendumRepository.class);
         BlockRepository blockRepository = mock(BlockRepository.class);
         VoteAuthorizationRepository authRepository = mock(VoteAuthorizationRepository.class);
 
@@ -66,8 +69,8 @@ public class FooProtocolSecurityTest {
             return auth;
         });
 
-        admin = new ElectionAdmin(RsaKeys.generate(), referendumRepository, authRepository);
-        blockchain = new VotingBlockchain(admin, RsaKeys.generate(), referendumRepository, blockRepository);
+        admin = new ElectionAdmin(referendumRepository, authRepository);
+        blockchain = new VotingBlockchain(RsaKeys.generate(), referendumRepository, blockRepository);
 
         Referendum referendum = blockchain.createReferendum("Referendum 2026", "Czy jesteś za?", ANSWERS);
         when(referendumRepository.findById(REF_ID)).thenReturn(Optional.of(referendum));
@@ -82,13 +85,14 @@ public class FooProtocolSecurityTest {
     }
 
     private BigInteger signCommitment(String voterId, BigInteger commitmentX) {
-        BigInteger maskB = BlindSignatureMath.generateBlindFactor(admin.getModulusN());
+        RSAPublicKey adminKey = blockchain.getAdminPublicKey(REF_ID);
+        BigInteger maskB = BlindSignatureMath.generateBlindFactor(adminKey.getModulus());
         BigInteger blindedMsg = BlindSignatureMath.blind(
-                commitmentX, maskB, admin.getPubExponentE(), admin.getModulusN()
+                commitmentX, maskB, adminKey.getPublicExponent(), adminKey.getModulus()
         );
         BigInteger blindSig = admin.authorizeAndSign(REF_ID, voterId, blindedMsg);
 
-        return BlindSignatureMath.unblind(blindSig, maskB, admin.getModulusN());
+        return BlindSignatureMath.unblind(blindSig, maskB, adminKey.getModulus());
     }
 
     // Helper: full voting flow for one voter, returns index of the block with the ballot
@@ -169,8 +173,9 @@ public class FooProtocolSecurityTest {
 
     @Test
     void shouldRejectBallotForgedWithoutAdmin() {
+        RSAPublicKey adminKey = blockchain.getAdminPublicKey(REF_ID);
         BigInteger fakeSignature = new BigInteger("123456789");
-        BigInteger fakeCommitment = fakeSignature.modPow(admin.getPubExponentE(), admin.getModulusN());
+        BigInteger fakeCommitment = fakeSignature.modPow(adminKey.getPublicExponent(), adminKey.getModulus());
 
         String encryptedOpening = VoteCommitment.encryptOpening(
                 "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
@@ -363,12 +368,44 @@ public class FooProtocolSecurityTest {
 
     @Test
     void shouldGenerateValidBlindingFactorsInFullRange() {
-        BigInteger modulus = admin.getModulusN();
+        BigInteger modulus = blockchain.getAdminPublicKey(REF_ID).getModulus();
         for (int i = 0; i < 50; i++) {
             BigInteger factor = BlindSignatureMath.generateBlindFactor(modulus);
             assertTrue(factor.compareTo(BigInteger.ONE) > 0);
             assertTrue(factor.compareTo(modulus) < 0);
             assertEquals(BigInteger.ONE, factor.gcd(modulus));
         }
+    }
+
+    @Test
+    void shouldRejectSignatureFromAnotherReferendum() {
+        Long secondRefId = 2L;
+        Referendum secondReferendum = blockchain.createReferendum("Referendum #2", "Other question?", ANSWERS);
+        when(referendumRepository.findById(secondRefId)).thenReturn(Optional.of(secondReferendum));
+        when(referendumRepository.findByIdForUpdate(secondRefId)).thenReturn(Optional.of(secondReferendum));
+
+        assertNotEquals(
+                blockchain.getAdminPublicKey(REF_ID).getModulus(),
+                blockchain.getAdminPublicKey(secondRefId).getModulus()
+        );
+
+        String salt = VoteCommitment.generateSalt();
+        BigInteger commitmentX = VoteCommitment.createCommitment("TAK", salt);
+        BigInteger sigFromFirstRef = signCommitment(generateValidVoterId("9905151234"), commitmentX);
+        String encryptedOpening = VoteCommitment.encryptOpening("TAK", salt, blockchain.getTallyPublicKey());
+
+        assertThrows(SecurityException.class,
+                () -> blockchain.submitBallot(secondRefId, commitmentX, sigFromFirstRef, encryptedOpening));
+    }
+
+    @Test
+    void shouldRejectOutOfRangeBlindedMessageWithoutConsumingAuthorization() {
+        String voterId = generateValidVoterId("8801011234");
+        BigInteger modulus = blockchain.getAdminPublicKey(REF_ID).getModulus();
+
+        assertThrows(SecurityException.class, () -> admin.authorizeAndSign(REF_ID, voterId, BigInteger.ONE));
+        assertThrows(SecurityException.class, () -> admin.authorizeAndSign(REF_ID, voterId, modulus));
+
+        assertNotNull(admin.authorizeAndSign(REF_ID, voterId, BigInteger.valueOf(77777)));
     }
 }

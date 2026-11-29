@@ -32,9 +32,6 @@ public class VotingBlockchain {
     private static final int MAX_ANSWER_UTF8_BYTES = 120;
     private static final String GENESIS_PREV_HASH = "0000000000000000";
 
-    private final BigInteger adminModulus;
-    private final BigInteger adminPublicExponent;
-
     // Key pair used for automatic ballot decryption after polls close
     private final RsaKeys tallyKeys;
 
@@ -42,13 +39,10 @@ public class VotingBlockchain {
     private final BlockRepository blockRepository;
 
     public VotingBlockchain(
-            ElectionAdmin admin,
             @Qualifier("tallyRsaKeys") RsaKeys tallyKeys,
             ReferendumRepository referendumRepository,
             BlockRepository blockRepository
     ) {
-        this.adminModulus = admin.getModulusN();
-        this.adminPublicExponent = admin.getPubExponentE();
         this.tallyKeys = tallyKeys;
         this.referendumRepository = referendumRepository;
         this.blockRepository = blockRepository;
@@ -58,6 +52,10 @@ public class VotingBlockchain {
         return tallyKeys.publicKey();
     }
 
+    public RSAPublicKey getAdminPublicKey(Long referendumId) {
+        return RsaKeys.publicKeyFromPem(getReferendum(referendumId).getAdminPublicKeyPem());
+    }
+
     // Validates inputs, trims whitespace, and creates a new open referendum in the database
     @Transactional
     public Referendum createReferendum(String title, String question, List<String> allowedAnswers) {
@@ -65,7 +63,8 @@ public class VotingBlockchain {
             throw new IllegalArgumentException("Title and question cannot be blank");
         }
         List<String> normalizedAnswers = validateAndNormalizeAnswers(allowedAnswers);
-        return referendumRepository.save(new Referendum(title.trim(), question.trim(), normalizedAnswers));
+        RsaKeys adminKeys = RsaKeys.generate();
+        return referendumRepository.save(new Referendum(title.trim(), question.trim(), normalizedAnswers, adminKeys));
     }
 
     // Ensures the referendum has at least two unique, non-blank answers and trims whitespace
@@ -103,8 +102,11 @@ public class VotingBlockchain {
         return blockRepository.findByReferendumIdOrderByIndexAsc(referendumId);
     }
 
-    // Validates commitment format and verifies Admin's RSA signature on the ballot
-    private void verifyBallotSignature(BigInteger commitmentX, BigInteger cleanSignature) throws SecurityException {
+    // Validates commitment format and verifies this referendum's Admin RSA signature on the ballot
+    private void verifyBallotSignature(BigInteger commitmentX, BigInteger cleanSignature, RSAPublicKey adminPublicKey) throws SecurityException {
+        BigInteger adminModulus = adminPublicKey.getModulus();
+        BigInteger adminPublicExponent = adminPublicKey.getPublicExponent();
+
         if (commitmentX == null || commitmentX.signum() <= 0 || commitmentX.bitLength() > 256) {
             throw new SecurityException("Rejected: commitment is not a valid SHA-256 hash");
         }
@@ -128,9 +130,11 @@ public class VotingBlockchain {
             throw new IllegalArgumentException("Encrypted opening cannot be blank");
         }
 
-        verifyBallotSignature(commitmentX, cleanSignature);
+        RSAPublicKey adminPublicKey = getAdminPublicKey(referendumId);
+        verifyBallotSignature(commitmentX, cleanSignature, adminPublicKey);
 
         Referendum referendum = getReferendumForUpdate(referendumId);
+
         if (!referendum.isPollsOpen()) {
             throw new SecurityException("Rejected: polls are closed");
         }
@@ -281,6 +285,7 @@ public class VotingBlockchain {
     // Builds the full public state of a referendum in a single fetch of referendum and blocks
     public ReferendumDetailsResponse getReferendumDetails(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
+        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
         List<Block> blocks = getBlocks(referendumId);
         List<BlockDto> blockDtos = blocks.stream()
                 .map(BlockDto::from)
@@ -292,8 +297,8 @@ public class VotingBlockchain {
                 referendum.getQuestion(),
                 referendum.isPollsOpen(),
                 List.copyOf(referendum.getAllowedAnswers()),
-                adminModulus.toString(),
-                adminPublicExponent.toString(),
+                adminPublicKey.getModulus().toString(),
+                adminPublicKey.getPublicExponent().toString(),
                 tallyKeys.publicKeyBase64(),
                 isChainValid(blocks),
                 countVotes(referendum, blocks),

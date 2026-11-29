@@ -8,64 +8,56 @@ import ereferendum.repository.ReferendumRepository;
 import ereferendum.repository.VoteAuthorizationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Qualifier;
-import java.util.NoSuchElementException;
-
 
 import java.math.BigInteger;
-
+import java.security.interfaces.RSAPrivateKey;
+import java.util.NoSuchElementException;
 
 /**
  * Registration authority responsible for verifying voter eligibility
- * and issuing RSA blind signatures on blinded vote commitments
+ * and issuing per-referendum RSA blind signatures on blinded vote commitments
  */
 @Service
 public class ElectionAdmin {
 
-    private final RsaKeys keys;
     private final ReferendumRepository referendumRepository;
     private final VoteAuthorizationRepository authRepository;
 
     public ElectionAdmin(
-            @Qualifier("adminRsaKeys") RsaKeys keys,
             ReferendumRepository referendumRepository,
             VoteAuthorizationRepository authRepository
     ) {
-        this.keys = keys;
         this.referendumRepository = referendumRepository;
         this.authRepository = authRepository;
     }
 
-    public BigInteger getModulusN(){
-        return keys.modulusN();
-    }
-
-    public BigInteger getPubExponentE(){
-        return keys.publicExponentE();
-    }
-
-
-    // Verifies that the voterID is present, confirms they haven't voted, and blind-signs their commitment.
+    // Verifies voter eligibility and blind-signs their commitment using this referendum's Admin RSA key
     @Transactional
-    public BigInteger authorizeAndSign(Long referendumId, String voterId, BigInteger blindedMsg) throws SecurityException{
-        if(voterId == null || voterId.isBlank()){
+    public BigInteger authorizeAndSign(Long referendumId, String voterId, BigInteger blindedMsg) throws SecurityException {
+        if (voterId == null || voterId.isBlank()) {
             throw new SecurityException("Rejected: Voter ID cannot be blank");
         }
 
         Referendum referendum = referendumRepository.findById(referendumId)
                 .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
 
-        if(!referendum.isPollsOpen()){
+        if (!referendum.isPollsOpen()) {
             throw new SecurityException("Rejected: polls are closed");
         }
 
-        if(authRepository.existsByReferendumIdAndVoterId(referendumId, voterId)){
+        RSAPrivateKey adminPrivateKey = RsaKeys.privateKeyFromPem(referendum.getAdminPrivateKeyPem());
+        BigInteger modulusN = adminPrivateKey.getModulus();
+        if (blindedMsg == null
+                || blindedMsg.compareTo(BigInteger.ONE) <= 0
+                || blindedMsg.compareTo(modulusN) >= 0) {
+            throw new SecurityException("Rejected: blinded message out of range");
+        }
+
+        if (authRepository.existsByReferendumIdAndVoterId(referendumId, voterId)) {
             throw new SecurityException("Rejected: Voter " + voterId + " has already received a blind signature!");
         }
 
         authRepository.save(new VoterAuthorization(referendum, voterId));
-        return BlindSignatureMath.blindSign(blindedMsg, keys.privateExponentD(), keys.modulusN());
+        return BlindSignatureMath.blindSign(blindedMsg, adminPrivateKey.getPrivateExponent(), modulusN);
     }
-
-
 }

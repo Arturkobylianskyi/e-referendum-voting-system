@@ -2,6 +2,7 @@ package ereferendum;
 
 import ereferendum.config.SecurityConfig;
 import ereferendum.controller.ReferendumController;
+import ereferendum.crypto.RsaKeys;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.exception.GlobalExceptionHandler;
 import ereferendum.model.Referendum;
@@ -39,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class ReferendumControllerWebMvcTest {
 
+    private static final RsaKeys TEST_KEYS = RsaKeys.generate();
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -65,7 +68,7 @@ class ReferendumControllerWebMvcTest {
 
     @Test
     void shouldAllowPublicAccessToListReferendums() throws Exception {
-        Referendum ref = new Referendum("Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"));
+        Referendum ref = new Referendum("Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"), TEST_KEYS);
         when(blockchain.getAllReferendums()).thenReturn(List.of(ref));
 
         mockMvc.perform(get("/api/referendums"))
@@ -127,7 +130,7 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldAllowAdminToCreateReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        Referendum created = new Referendum("Test", "Question?", List.of("TAK", "NIE"));
+        Referendum created = new Referendum("Test", "Question?", List.of("TAK", "NIE"), TEST_KEYS);
         when(blockchain.createReferendum("Test", "Question?", List.of("TAK", "NIE"))).thenReturn(created);
 
         mockMvc.perform(post("/api/referendums")

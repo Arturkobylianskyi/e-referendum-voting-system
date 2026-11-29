@@ -8,15 +8,11 @@ import org.springframework.context.annotation.Configuration;
 import java.nio.file.Path;
 
 /**
- * Loads or generates persistent RSA key pairs for the ElectionAdmin and Tallying Authority
+ * Loads or generates the persistent RSA key pair for the Tallying Authority.
+ * ElectionAdmin RSA key pairs are generated per referendum and stored with each referendum.
  */
 @Configuration
 public class CryptoConfig {
-
-    @Bean("adminRsaKeys")
-    public RsaKeys adminRsaKeys(@Value("${ereferendum.keys.dir:./keys}") String keysDir) {
-        return RsaKeys.loadOrGenerate(Path.of(keysDir), "admin");
-    }
 
     @Bean("tallyRsaKeys")
     public RsaKeys tallyRsaKeys(@Value("${ereferendum.keys.dir:./keys}") String keysDir) {
