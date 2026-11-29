@@ -14,7 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ereferendum.crypto.RsaKeys;
 import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 
 
 import java.math.BigInteger;
@@ -301,13 +303,21 @@ public class FooProtocolSecurityTest {
     }
 
     @Test
-    void shouldPersistAndReloadSameRsaKeysFromPem(@TempDir Path tempDir) {
+    void shouldPersistAndReloadSameRsaKeysFromPem(@TempDir Path tempDir) throws Exception {
         RsaKeys firstRun = RsaKeys.loadOrGenerate(tempDir, "admin");
         RsaKeys secondRun = RsaKeys.loadOrGenerate(tempDir, "admin");
 
         assertEquals(firstRun.modulusN(), secondRun.modulusN());
         assertEquals(firstRun.publicExponentE(), secondRun.publicExponentE());
         assertEquals(firstRun.privateExponentD(), secondRun.privateExponentD());
+
+        Path privateKeyPath = tempDir.resolve("admin-private.pem");
+        if (privateKeyPath.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            assertEquals(
+                    PosixFilePermissions.fromString("rw-------"),
+                    Files.getPosixFilePermissions(privateKeyPath)
+            );
+        }
     }
 
     @Test
@@ -506,5 +516,18 @@ public class FooProtocolSecurityTest {
         block.markInvalid("corrupted payload format");
 
         assertFalse(blockchain.isChainValid(REF_ID));
+    }
+
+    @Test
+    void shouldWipeAdminPrivateKeyWhenPollsClose() {
+        Referendum referendum = blockchain.getReferendum(REF_ID);
+        assertNotNull(referendum.getAdminPrivateKeyPem());
+
+        castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+        blockchain.closePollsAndRevealAll(REF_ID);
+
+        assertNull(referendum.getAdminPrivateKeyPem());
+        assertNotNull(referendum.getAdminPublicKeyPem());
+        assertTrue(blockchain.isChainValid(REF_ID));
     }
 }

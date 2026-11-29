@@ -40,7 +40,7 @@ public class Referendum {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String adminPublicKeyPem;
 
-    @Column(columnDefinition = "TEXT", nullable = false)
+    @Column(columnDefinition = "TEXT")
     private String adminPrivateKeyPem;
 
     public Referendum(String title, String question, List<String> allowedAnswers, RsaKeys adminKeys) {
@@ -53,5 +53,6 @@ public class Referendum {
 
     public void closePolls() {
         this.pollsOpen = false;
+        this.adminPrivateKeyPem = null;
     }
 }

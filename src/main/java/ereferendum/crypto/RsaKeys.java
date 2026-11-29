@@ -5,6 +5,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -107,6 +108,9 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         try {
             Files.createDirectories(directory);
             Files.writeString(publicPath, keys.publicKeyPem(), StandardCharsets.UTF_8);
+            if (privatePath.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                Files.createFile(privatePath, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+            }
             Files.writeString(privatePath, keys.privateKeyPem(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to persist RSA keys to PEM files", e);
