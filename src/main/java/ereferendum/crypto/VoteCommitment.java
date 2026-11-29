@@ -96,6 +96,6 @@ public class VoteCommitment {
         if (vote == null || vote.isBlank() || salt == null || salt.isBlank()) {
             throw new IllegalArgumentException("vote and salt can't be blank");
         }
-        return vote.trim() + ":" + salt.trim();
+        return vote + ":" + salt;
     }
 }

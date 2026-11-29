@@ -530,4 +530,14 @@ public class FooProtocolSecurityTest {
         assertNotNull(referendum.getAdminPublicKeyPem());
         assertTrue(blockchain.isChainValid(REF_ID));
     }
+
+    @Test
+    void shouldHashExactVoteAndSaltBytesWithoutTrimming() {
+        BigInteger exactCommitment = VoteCommitment.createCommitment("TAK", "salt123");
+
+        assertNotEquals(exactCommitment, VoteCommitment.createCommitment(" TAK", "salt123"));
+        assertNotEquals(exactCommitment, VoteCommitment.createCommitment("TAK", "salt123 "));
+        assertFalse(VoteCommitment.verifyCommitment(exactCommitment, "TAK", "salt123 "));
+        assertTrue(VoteCommitment.verifyCommitment(exactCommitment, "TAK", "salt123"));
+    }
 }
