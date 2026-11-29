@@ -5,6 +5,7 @@ import ereferendum.controller.ReferendumController;
 import ereferendum.crypto.RsaKeys;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.ReferendumDetailsResponse;
+import ereferendum.dto.ReferendumKeysResponse;
 import ereferendum.exception.GlobalExceptionHandler;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
@@ -85,6 +86,26 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(jsonPath("$[0].title").value("Referendum 2026"))
                 .andExpect(jsonPath("$[0].pollsOpen").value(true))
                 .andExpect(jsonPath("$[0].allowedAnswers[0]").value("TAK"));
+    }
+
+    @Test
+    void shouldAllowPublicAccessToReferendumKeysWithoutFullAudit() throws Exception {
+        ReferendumKeysResponse keys = new ReferendumKeysResponse(
+                1L, "Test", "Q?", true, List.of("TAK", "NIE"),
+                "12345", "65537", "dGFsbHlQdWJsaWNLZXk="
+        );
+        when(blockchain.getReferendumKeys(1L)).thenReturn(keys);
+
+        mockMvc.perform(get("/api/referendums/1/keys"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Test"))
+                .andExpect(jsonPath("$.pollsOpen").value(true))
+                .andExpect(jsonPath("$.adminModulusN").value("12345"))
+                .andExpect(jsonPath("$.adminPublicExponentE").value("65537"))
+                .andExpect(jsonPath("$.tallyPublicKey").value("dGFsbHlQdWJsaWNLZXk="));
+
+        verify(blockchain).getReferendumKeys(1L);
+        verify(blockchain, never()).getReferendumDetails(any());
     }
 
     @Test

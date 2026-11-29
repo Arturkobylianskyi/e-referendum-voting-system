@@ -5,6 +5,7 @@ import ereferendum.crypto.RsaKeys;
 import ereferendum.crypto.VoteCommitment;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.ReferendumDetailsResponse;
+import ereferendum.dto.ReferendumKeysResponse;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
@@ -299,6 +300,22 @@ public class VotingBlockchain {
             }
         }
         return invalidCount;
+    }
+
+    // Fetches referendum metadata and public RSA keys without loading blocks or auditing the chain
+    public ReferendumKeysResponse getReferendumKeys(Long referendumId) {
+        Referendum referendum = getReferendum(referendumId);
+        RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
+        return new ReferendumKeysResponse(
+                referendum.getId(),
+                referendum.getTitle(),
+                referendum.getQuestion(),
+                referendum.isPollsOpen(),
+                List.copyOf(referendum.getAllowedAnswers()),
+                adminPublicKey.getModulus().toString(),
+                adminPublicKey.getPublicExponent().toString(),
+                tallyKeys.publicKeyBase64()
+        );
     }
 
     // Builds the full public state of a referendum in a single fetch of referendum and blocks

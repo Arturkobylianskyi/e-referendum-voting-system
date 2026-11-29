@@ -3,6 +3,7 @@ package ereferendum;
 import ereferendum.crypto.BlindSignatureMath;
 import ereferendum.crypto.VoteCommitment;
 import ereferendum.dto.ReferendumDetailsResponse;
+import ereferendum.dto.ReferendumKeysResponse;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
@@ -616,5 +617,20 @@ public class FooProtocolSecurityTest {
         assertEquals(2, response.blocks().size());
         verify(referendumRepository, never()).findById(REF_ID);
         verify(blockRepository, times(1)).findByReferendumIdOrderByIndexAsc(REF_ID);
+    }
+
+    @Test
+    void shouldReturnReferendumKeysWithoutTouchingBlockRepository() {
+        ReferendumKeysResponse keys = blockchain.getReferendumKeys(REF_ID);
+        RSAPublicKey adminPublicKey = blockchain.getAdminPublicKey(REF_ID);
+
+        assertEquals("Referendum 2026", keys.title());
+        assertEquals("Czy jesteś za?", keys.question());
+        assertTrue(keys.pollsOpen());
+        assertEquals(ANSWERS, keys.allowedAnswers());
+        assertEquals(adminPublicKey.getModulus().toString(), keys.adminModulusN());
+        assertEquals(adminPublicKey.getPublicExponent().toString(), keys.adminPublicExponentE());
+        assertEquals(tallyKeys.publicKeyBase64(), keys.tallyPublicKey());
+        verifyNoInteractions(blockRepository);
     }
 }

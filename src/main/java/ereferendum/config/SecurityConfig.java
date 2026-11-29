@@ -41,7 +41,7 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/close").hasRole("ADMIN");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/authorize").hasRole("VOTER");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/ballots").permitAll();
-            auth.requestMatchers(HttpMethod.GET, "/api/referendums", "/api/referendums/*").permitAll();
+            auth.requestMatchers(HttpMethod.GET, "/api/referendums", "/api/referendums/*", "/api/referendums/*/keys").permitAll();
             auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll();
             auth.anyRequest().denyAll();
         });

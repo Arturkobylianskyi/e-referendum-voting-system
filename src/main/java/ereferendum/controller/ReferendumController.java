@@ -39,6 +39,13 @@ public class ReferendumController {
                 .toList();
     }
 
+    // Public: get referendum metadata and public RSA keys without full-chain verification
+    @GetMapping("/{id}/keys")
+    @Operation(summary = "Get referendum metadata and public RSA keys for ballot submission")
+    public ReferendumKeysResponse getReferendumKeys(@PathVariable Long id) {
+        return blockchain.getReferendumKeys(id);
+    }
+
     // Public: get full referendum details, public RSA keys, blockchain blocks, and results
     @GetMapping("/{id}")
     @Operation(summary = "Get referendum details, public RSA keys, blockchain ledger, and tally results")
