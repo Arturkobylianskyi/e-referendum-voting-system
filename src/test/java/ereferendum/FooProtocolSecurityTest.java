@@ -457,4 +457,41 @@ public class FooProtocolSecurityTest {
 
         assertFalse(blockchain.isChainValid(REF_ID));
     }
+
+    @Test
+    void shouldPreventMultiplicativeForgeryOfPowersOfTwoWithFullDomainHash() {
+        RSAPublicKey adminKey = blockchain.getAdminPublicKey(REF_ID);
+        BigInteger modulus = adminKey.getModulus();
+        BigInteger exponent = adminKey.getPublicExponent();
+        String encryptedOpening = VoteCommitment.encryptOpening(
+                "TAK", VoteCommitment.generateSalt(), blockchain.getTallyPublicKey()
+        );
+
+        // Attacker bypasses FDH on client side to obtain a raw textbook RSA signature on 2: sigOfTwo = 2^d mod N
+        BigInteger maskB = BlindSignatureMath.generateBlindFactor(modulus);
+        BigInteger rawBlindedTwo = BigInteger.TWO.multiply(maskB.modPow(exponent, modulus)).mod(modulus);
+        BigInteger rawBlindSig = admin.authorizeAndSign(REF_ID, generateValidVoterId("7701011234"), rawBlindedTwo);
+        BigInteger sigOfTwo = BlindSignatureMath.unblind(rawBlindSig, maskB, modulus);
+        assertEquals(BigInteger.TWO, sigOfTwo.modPow(exponent, modulus));
+
+        for (int k = 1; k <= 4; k++) {
+            BigInteger forgedCommitment = BigInteger.TWO.pow(k);
+            BigInteger forgedSig = sigOfTwo.modPow(BigInteger.valueOf(k), modulus);
+            assertThrows(SecurityException.class,
+                    () -> blockchain.submitBallot(REF_ID, forgedCommitment, forgedSig, encryptedOpening));
+        }
+
+        // Attacker signing FDH(2) also cannot raise the signature to power k to forge 2^k ballots
+        BigInteger fdhSigOfTwo = signCommitment(generateValidVoterId("7702021234"), BigInteger.TWO);
+        for (int k = 2; k <= 4; k++) {
+            BigInteger forgedCommitment = BigInteger.TWO.pow(k);
+            BigInteger forgedSig = fdhSigOfTwo.modPow(BigInteger.valueOf(k), modulus);
+            assertThrows(SecurityException.class,
+                    () -> blockchain.submitBallot(REF_ID, forgedCommitment, forgedSig, encryptedOpening));
+        }
+
+        BigInteger fdhTwo = BlindSignatureMath.fullDomainHash(BigInteger.TWO, modulus);
+        assertTrue(fdhTwo.signum() > 0 && fdhTwo.compareTo(modulus) < 0);
+        assertEquals(fdhTwo, BlindSignatureMath.fullDomainHash(BigInteger.TWO, modulus));
+    }
 }
