@@ -104,25 +104,25 @@ public class VotingBlockchain {
         return blockRepository.findByReferendumIdOrderByIndexAsc(referendumId);
     }
 
-    // Validates commitment format and verifies this referendum's Admin RSA signature on the ballot
-    private void verifyBallotSignature(BigInteger commitmentX, BigInteger cleanSignature, RSAPublicKey adminPublicKey) throws SecurityException {
+    // Validates commitment format and verifies this referendum's Admin RSA signature; returns null if valid
+    private String signatureValidationError(BigInteger commitmentX, BigInteger cleanSignature, RSAPublicKey adminPublicKey) {
         BigInteger adminModulus = adminPublicKey.getModulus();
         BigInteger adminPublicExponent = adminPublicKey.getPublicExponent();
 
         if (commitmentX == null || commitmentX.signum() <= 0 || commitmentX.bitLength() > 256) {
-            throw new SecurityException("Rejected: commitment is not a valid SHA-256 hash");
+            return "Rejected: commitment is not a valid SHA-256 hash";
         }
 
         if (cleanSignature == null
                 || cleanSignature.compareTo(BigInteger.ONE) <= 0
                 || cleanSignature.compareTo(adminModulus) >= 0) {
-            throw new SecurityException("Rejected: signature out of range");
+            return "Rejected: signature out of range";
         }
 
-        boolean isSigValid = BlindSignatureMath.verifySignature(commitmentX, cleanSignature, adminPublicExponent, adminModulus);
-        if (!isSigValid) {
-            throw new SecurityException("Rejected: Invalid Admin RSA signature!");
+        if (!BlindSignatureMath.verifySignature(commitmentX, cleanSignature, adminPublicExponent, adminModulus)) {
+            return "Rejected: Invalid Admin RSA signature!";
         }
+        return null;
     }
 
     // Verifies Admin's RSA signature on the commitment and appends the sealed ballot as a new block
@@ -133,7 +133,10 @@ public class VotingBlockchain {
         }
 
         RSAPublicKey adminPublicKey = getAdminPublicKey(referendumId);
-        verifyBallotSignature(commitmentX, cleanSignature, adminPublicKey);
+        String signatureError = signatureValidationError(commitmentX, cleanSignature, adminPublicKey);
+        if (signatureError != null) {
+            throw new SecurityException(signatureError);
+        }
 
         Referendum referendum = getReferendumForUpdate(referendumId);
 
@@ -232,7 +235,7 @@ public class VotingBlockchain {
                 return false;
             }
 
-            if (!isBlockSignatureValid(current, adminPublicKey)) {
+            if (signatureValidationError(current.getCommitmentX(), current.getCleanSignature(), adminPublicKey) != null) {
                 return false;
             }
 
@@ -241,24 +244,6 @@ public class VotingBlockchain {
             }
         }
         return true;
-    }
-
-    private boolean isBlockSignatureValid(Block block, RSAPublicKey adminPublicKey) {
-        BigInteger commitmentX = block.getCommitmentX();
-        BigInteger cleanSignature = block.getCleanSignature();
-        BigInteger adminModulus = adminPublicKey.getModulus();
-
-        if (commitmentX == null || commitmentX.signum() <= 0 || commitmentX.bitLength() > 256) {
-            return false;
-        }
-        if (cleanSignature == null
-                || cleanSignature.compareTo(BigInteger.ONE) <= 0
-                || cleanSignature.compareTo(adminModulus) >= 0) {
-            return false;
-        }
-        return BlindSignatureMath.verifySignature(
-                commitmentX, cleanSignature, adminPublicKey.getPublicExponent(), adminModulus
-        );
     }
 
     private boolean isBlockRevealStateValid(Block block, Referendum referendum) {
