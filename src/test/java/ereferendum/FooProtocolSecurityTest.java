@@ -33,13 +33,14 @@ public class FooProtocolSecurityTest {
     private static final List<String> ANSWERS = List.of("TAK", "NIE");
 
     private ReferendumRepository referendumRepository;
+    private BlockRepository blockRepository;
     private ElectionAdmin admin;
     private VotingBlockchain blockchain;
 
     @BeforeEach
     void setUp() {
         referendumRepository = mock(ReferendumRepository.class);
-        BlockRepository blockRepository = mock(BlockRepository.class);
+        blockRepository = mock(BlockRepository.class);
         VoteAuthorizationRepository authRepository = mock(VoteAuthorizationRepository.class);
 
         List<Block> storedBlocks = new ArrayList<>();
@@ -310,6 +311,7 @@ public class FooProtocolSecurityTest {
         assertEquals(firstRun.modulusN(), secondRun.modulusN());
         assertEquals(firstRun.publicExponentE(), secondRun.publicExponentE());
         assertEquals(firstRun.privateExponentD(), secondRun.privateExponentD());
+        assertEquals(firstRun.publicKeyFingerprint(), secondRun.publicKeyFingerprint());
 
         Path privateKeyPath = tempDir.resolve("admin-private.pem");
         if (privateKeyPath.getFileSystem().supportedFileAttributeViews().contains("posix")) {
@@ -539,5 +541,36 @@ public class FooProtocolSecurityTest {
         assertNotEquals(exactCommitment, VoteCommitment.createCommitment("TAK", "salt123 "));
         assertFalse(VoteCommitment.verifyCommitment(exactCommitment, "TAK", "salt123 "));
         assertTrue(VoteCommitment.verifyCommitment(exactCommitment, "TAK", "salt123"));
+    }
+
+    @Test
+    void shouldRejectMismatchedRsaKeyPairPemFiles(@TempDir Path tempDir) throws Exception {
+        RsaKeys first = RsaKeys.generate();
+        RsaKeys second = RsaKeys.generate();
+
+        Files.writeString(tempDir.resolve("tally-public.pem"), first.publicKeyPem());
+        Files.writeString(tempDir.resolve("tally-private.pem"), second.privateKeyPem());
+
+        assertThrows(IllegalStateException.class, () -> RsaKeys.loadOrGenerate(tempDir, "tally"));
+    }
+
+    @Test
+    void shouldFailCloseWhenLoadedTallyKeyDoesNotMatchReferendumFingerprint() {
+        int idx = castVote(generateValidVoterId("9905151234"), "TAK", "TAK");
+
+        VotingBlockchain restartedWithDifferentTallyKey = new VotingBlockchain(
+                RsaKeys.generate(), referendumRepository, blockRepository
+        );
+
+        assertThrows(IllegalStateException.class, () -> restartedWithDifferentTallyKey.closePollsAndRevealAll(REF_ID));
+
+        Referendum referendum = blockchain.getReferendum(REF_ID);
+        assertTrue(referendum.isPollsOpen());
+        assertNotNull(referendum.getAdminPrivateKeyPem());
+        assertFalse(blockchain.getBlocks(REF_ID).get(idx).isInvalid());
+        assertNull(blockchain.getBlocks(REF_ID).get(idx).getRevealedCandidate());
+
+        blockchain.closePollsAndRevealAll(REF_ID);
+        assertEquals("TAK", blockchain.getBlocks(REF_ID).get(idx).getRevealedCandidate());
     }
 }

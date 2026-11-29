@@ -66,7 +66,9 @@ public class VotingBlockchain {
         }
         List<String> normalizedAnswers = validateAndNormalizeAnswers(allowedAnswers);
         RsaKeys adminKeys = RsaKeys.generate();
-        return referendumRepository.save(new Referendum(title.trim(), question.trim(), normalizedAnswers, adminKeys));
+        return referendumRepository.save(new Referendum(
+                title.trim(), question.trim(), normalizedAnswers, adminKeys, tallyKeys.publicKeyFingerprint()
+        ));
     }
 
     // Ensures the referendum has at least two unique, non-blank answers and trims whitespace
@@ -164,6 +166,9 @@ public class VotingBlockchain {
         Referendum referendum = getReferendumForUpdate(referendumId);
         if (!referendum.isPollsOpen()) {
             throw new IllegalStateException("Polls are already closed");
+        }
+        if (!tallyKeys.publicKeyFingerprint().equals(referendum.getTallyPublicKeyFingerprint())) {
+            throw new IllegalStateException("Active Tally RSA key does not match referendum key fingerprint");
         }
 
         referendum.closePolls();

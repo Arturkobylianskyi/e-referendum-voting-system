@@ -10,12 +10,14 @@ import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
+import java.util.HexFormat;
 
 /**
  * Holder for a 2048-bit RSA key pair with PEM persistence support,
@@ -74,6 +76,16 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         return Base64.getEncoder().encodeToString(publicKey.getEncoded());
     }
 
+    // Returns SHA-256 hex fingerprint of the X.509 SPKI public key
+    public String publicKeyFingerprint() {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(publicKey.getEncoded());
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
     public static RSAPublicKey publicKeyFromPem(String publicPem) {
         try {
             byte[] pubBytes = decodePem(publicPem);
@@ -98,7 +110,12 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         try {
             String pubPem = Files.readString(publicPath, StandardCharsets.UTF_8);
             String privPem = Files.readString(privatePath, StandardCharsets.UTF_8);
-            return new RsaKeys(publicKeyFromPem(pubPem), privateKeyFromPem(privPem));
+            RSAPublicKey publicKey = publicKeyFromPem(pubPem);
+            RSAPrivateKey privateKey = privateKeyFromPem(privPem);
+            if (!publicKey.getModulus().equals(privateKey.getModulus())) {
+                throw new IllegalStateException("RSA public and private PEM files do not match");
+            }
+            return new RsaKeys(publicKey, privateKey);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to load RSA keys from PEM files", e);
         }

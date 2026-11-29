@@ -43,12 +43,22 @@ public class Referendum {
     @Column(columnDefinition = "TEXT")
     private String adminPrivateKeyPem;
 
-    public Referendum(String title, String question, List<String> allowedAnswers, RsaKeys adminKeys) {
+    @Column(length = 64, nullable = false)
+    private String tallyPublicKeyFingerprint;
+
+    public Referendum(
+            String title,
+            String question,
+            List<String> allowedAnswers,
+            RsaKeys adminKeys,
+            String tallyPublicKeyFingerprint
+    ) {
         this.title = title;
         this.question = question;
         this.allowedAnswers = new ArrayList<>(allowedAnswers);
         this.adminPublicKeyPem = adminKeys.publicKeyPem();
         this.adminPrivateKeyPem = adminKeys.privateKeyPem();
+        this.tallyPublicKeyFingerprint = tallyPublicKeyFingerprint;
     }
 
     public void closePolls() {

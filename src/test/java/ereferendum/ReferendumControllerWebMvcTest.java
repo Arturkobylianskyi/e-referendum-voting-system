@@ -71,7 +71,9 @@ class ReferendumControllerWebMvcTest {
 
     @Test
     void shouldAllowPublicAccessToListReferendums() throws Exception {
-        Referendum ref = new Referendum("Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"), TEST_KEYS);
+        Referendum ref = new Referendum(
+                "Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
+        );
         when(blockchain.getAllReferendums()).thenReturn(List.of(ref));
 
         mockMvc.perform(get("/api/referendums"))
@@ -133,7 +135,9 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldAllowAdminToCreateReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        Referendum created = new Referendum("Test", "Question?", List.of("TAK", "NIE"), TEST_KEYS);
+        Referendum created = new Referendum(
+                "Test", "Question?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
+        );
         when(blockchain.createReferendum("Test", "Question?", List.of("TAK", "NIE"))).thenReturn(created);
 
         mockMvc.perform(post("/api/referendums")
