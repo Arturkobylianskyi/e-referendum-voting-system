@@ -97,7 +97,7 @@ public class VotingBlockchain {
     }
 
     public List<Referendum> getAllReferendums() {
-        return referendumRepository.findAll();
+        return referendumRepository.findAllWithAllowedAnswersOrderById();
     }
 
     public List<Block> getBlocks(Long referendumId) {

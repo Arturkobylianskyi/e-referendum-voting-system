@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -19,4 +20,7 @@ public interface ReferendumRepository extends JpaRepository<Referendum, Long> {
 
     @Query("SELECT r.adminPublicKeyPem FROM Referendum r WHERE r.id = :id")
     Optional<String> findAdminPublicKeyPemById(@Param("id") Long id);
+
+    @Query("SELECT r FROM Referendum r LEFT JOIN FETCH r.allowedAnswers ORDER BY r.id")
+    List<Referendum> findAllWithAllowedAnswersOrderById();
 }
