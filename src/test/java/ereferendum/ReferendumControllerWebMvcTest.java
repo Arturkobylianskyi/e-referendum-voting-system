@@ -4,12 +4,15 @@ import ereferendum.config.SecurityConfig;
 import ereferendum.controller.ReferendumController;
 import ereferendum.crypto.RsaKeys;
 import ereferendum.dto.BlockDto;
+import ereferendum.dto.KeyShareClaimResponse;
+import ereferendum.dto.KeyShareSubmitResponse;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.dto.ReferendumKeysResponse;
 import ereferendum.exception.GlobalExceptionHandler;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
 import ereferendum.model.Referendum;
+import ereferendum.model.ReferendumStatus;
 import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
 import org.junit.jupiter.api.Test;
@@ -74,24 +77,43 @@ class ReferendumControllerWebMvcTest {
         return jwt;
     }
 
+    private Referendum createSampleReferendum(String title, String question, boolean open) {
+        Referendum ref = new Referendum(
+                title,
+                question,
+                List.of("TAK", "NIE"),
+                TEST_KEYS,
+                TEST_KEYS.publicKeyPem(),
+                TEST_KEYS.publicKeyFingerprint(),
+                "ZW5jcnlwdGVk",
+                3,
+                2
+        );
+        if (open) {
+            ref.openPolls();
+        }
+        return ref;
+    }
+
     @Test
     void shouldAllowPublicAccessToListReferendums() throws Exception {
-        Referendum ref = new Referendum(
-                "Referendum 2026", "Czy jesteś za?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
-        );
+        Referendum ref = createSampleReferendum("Referendum 2026", "Czy jesteś za?", true);
         when(blockchain.getAllReferendums()).thenReturn(List.of(ref));
 
         mockMvc.perform(get("/api/referendums"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Referendum 2026"))
+                .andExpect(jsonPath("$[0].status").value("OPEN"))
                 .andExpect(jsonPath("$[0].pollsOpen").value(true))
+                .andExpect(jsonPath("$[0].tallySharesTotal").value(3))
+                .andExpect(jsonPath("$[0].tallyThreshold").value(2))
                 .andExpect(jsonPath("$[0].allowedAnswers[0]").value("TAK"));
     }
 
     @Test
     void shouldAllowPublicAccessToReferendumKeysWithoutFullAudit() throws Exception {
         ReferendumKeysResponse keys = new ReferendumKeysResponse(
-                1L, "Test", "Q?", true, List.of("TAK", "NIE"),
+                1L, "Test", "Q?", ReferendumStatus.OPEN, true, List.of("TAK", "NIE"),
                 "12345", "65537", "dGFsbHlQdWJsaWNLZXk="
         );
         when(blockchain.getReferendumKeys(1L)).thenReturn(keys);
@@ -99,6 +121,7 @@ class ReferendumControllerWebMvcTest {
         mockMvc.perform(get("/api/referendums/1/keys"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Test"))
+                .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.pollsOpen").value(true))
                 .andExpect(jsonPath("$.adminModulusN").value("12345"))
                 .andExpect(jsonPath("$.adminPublicExponentE").value("65537"))
@@ -160,9 +183,7 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldAllowAdminToCreateReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        Referendum created = new Referendum(
-                "Test", "Question?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
-        );
+        Referendum created = createSampleReferendum("Test", "Question?", false);
         when(blockchain.createReferendum("Test", "Question?", List.of("TAK", "NIE"))).thenReturn(created);
 
         mockMvc.perform(post("/api/referendums")
@@ -177,7 +198,9 @@ class ReferendumControllerWebMvcTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Test"))
-                .andExpect(jsonPath("$.question").value("Question?"));
+                .andExpect(jsonPath("$.question").value("Question?"))
+                .andExpect(jsonPath("$.status").value("KEY_CEREMONY"))
+                .andExpect(jsonPath("$.pollsOpen").value(false));
     }
 
     @Test
@@ -263,19 +286,19 @@ class ReferendumControllerWebMvcTest {
     @Test
     void shouldReturn409WhenClosingAlreadyClosedReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        when(blockchain.closePollsAndRevealAll(1L))
-                .thenThrow(new ReferendumStateException("Polls are already closed"));
+        when(blockchain.closePolls(1L))
+                .thenThrow(new ReferendumStateException("Polls can only be closed while OPEN"));
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Polls are already closed"));
+                .andExpect(jsonPath("$.error").value("Polls can only be closed while OPEN"));
     }
 
     @Test
     void shouldReturn500WithoutLeakingDetailsOnInternalKeyError() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
-        when(blockchain.closePollsAndRevealAll(1L))
+        when(blockchain.closePolls(1L))
                 .thenThrow(new IllegalStateException("Failed to decode RSA private key from PEM"));
 
         mockMvc.perform(post("/api/referendums/1/close")
@@ -289,19 +312,121 @@ class ReferendumControllerWebMvcTest {
     void shouldAllowAdminToCloseReferendum() throws Exception {
         mockJwt("admin-token", "admin-1", "ADMIN");
         ReferendumDetailsResponse details = new ReferendumDetailsResponse(
-                1L, "Test", "Q?", false, List.of("TAK", "NIE"),
-                "1", "2", "dGFsbHlQdWJsaWNLZXk=", true, Map.of("TAK", 1, "NIE", 0), 0, List.of()
+                1L, "Test", "Q?", ReferendumStatus.CLOSED, false, List.of("TAK", "NIE"),
+                "1", "2", "dGFsbHlQdWJsaWNLZXk=", 3, 2, 3, 0, null,
+                true, Map.of("TAK", 0, "NIE", 0), 0, List.of()
         );
-        when(blockchain.closePollsAndRevealAll(1L)).thenReturn(details);
+        when(blockchain.closePolls(1L)).thenReturn(details);
 
         mockMvc.perform(post("/api/referendums/1/close")
                         .header("Authorization", "Bearer admin-token"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.pollsOpen").value(false))
-                .andExpect(jsonPath("$.results.TAK").value(1));
+                .andExpect(jsonPath("$.revealedTallyPrivateKeyPem").value(nullValue()));
 
-        verify(blockchain).closePollsAndRevealAll(1L);
+        verify(blockchain).closePolls(1L);
         verify(blockchain, never()).getReferendumDetails(any());
+    }
+
+    @Test
+    void shouldEnforceCommissionRoleOnClaimKeyShareEndpoint() throws Exception {
+        // 401 without JWT
+        mockMvc.perform(post("/api/referendums/1/shares/claim"))
+                .andExpect(status().isUnauthorized());
+
+        // 403 for ADMIN and VOTER
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        mockMvc.perform(post("/api/referendums/1/shares/claim")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isForbidden());
+
+        mockJwt("voter-token", "voter-1", "VOTER");
+        mockMvc.perform(post("/api/referendums/1/shares/claim")
+                        .header("Authorization", "Bearer voter-token"))
+                .andExpect(status().isForbidden());
+
+        // 200 for COMMISSION
+        mockJwt("commission-token", "commission-1", "COMMISSION");
+        KeyShareClaimResponse claimResponse = new KeyShareClaimResponse(
+                1L, 1, "deadbeef", "fp-123", 1, 3, ReferendumStatus.KEY_CEREMONY
+        );
+        when(blockchain.claimKeyShare(1L, "commission-1")).thenReturn(claimResponse);
+
+        mockMvc.perform(post("/api/referendums/1/shares/claim")
+                        .header("Authorization", "Bearer commission-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referendumId").value(1))
+                .andExpect(jsonPath("$.shareIndex").value(1))
+                .andExpect(jsonPath("$.shareValue").value("deadbeef"))
+                .andExpect(jsonPath("$.status").value("KEY_CEREMONY"));
+
+        verify(blockchain).claimKeyShare(1L, "commission-1");
+    }
+
+    @Test
+    void shouldEnforceCommissionRoleAndValidationOnSubmitKeyShareEndpoint() throws Exception {
+        String validPayload = """
+                {
+                  "shareIndex": 1,
+                  "shareValue": "deadbeef1234"
+                }
+                """;
+
+        // 401 without JWT
+        mockMvc.perform(post("/api/referendums/1/shares/submit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isUnauthorized());
+
+        // 403 for ADMIN and VOTER
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        mockMvc.perform(post("/api/referendums/1/shares/submit")
+                        .header("Authorization", "Bearer admin-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isForbidden());
+
+        mockJwt("voter-token", "voter-1", "VOTER");
+        mockMvc.perform(post("/api/referendums/1/shares/submit")
+                        .header("Authorization", "Bearer voter-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isForbidden());
+
+        // 200 for COMMISSION
+        mockJwt("commission-token", "commission-1", "COMMISSION");
+        KeyShareSubmitResponse submitResponse = new KeyShareSubmitResponse(
+                1L, 2, 2, ReferendumStatus.TALLIED, true
+        );
+        when(blockchain.submitKeyShare(1L, "commission-1", 1, "deadbeef1234")).thenReturn(submitResponse);
+
+        mockMvc.perform(post("/api/referendums/1/shares/submit")
+                        .header("Authorization", "Bearer commission-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submittedShares").value(2))
+                .andExpect(jsonPath("$.threshold").value(2))
+                .andExpect(jsonPath("$.status").value("TALLIED"))
+                .andExpect(jsonPath("$.tallied").value(true));
+
+        verify(blockchain).submitKeyShare(1L, "commission-1", 1, "deadbeef1234");
+
+        // 400 validation errors on invalid shareIndex and non-hex shareValue
+        mockMvc.perform(post("/api/referendums/1/shares/submit")
+                        .header("Authorization", "Bearer commission-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shareIndex": 0,
+                                  "shareValue": "not-hex!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation failed"))
+                .andExpect(jsonPath("$.details.shareIndex").exists())
+                .andExpect(jsonPath("$.details.shareValue").exists());
     }
 
     @Test
@@ -382,9 +507,7 @@ class ReferendumControllerWebMvcTest {
 
     @Test
     void shouldExposeVerifiableCryptographicFieldsInBlockDto() throws Exception {
-        Referendum ref = new Referendum(
-                "Test", "Q?", List.of("TAK", "NIE"), TEST_KEYS, TEST_KEYS.publicKeyFingerprint()
-        );
+        Referendum ref = createSampleReferendum("Test", "Q?", false);
         Block sealed = new Block(ref, 0, BigInteger.valueOf(255), BigInteger.valueOf(98765), "c2VhbGVk", "0000000000000000");
 
         Block revealed = new Block(ref, 1, BigInteger.valueOf(256), BigInteger.valueOf(54321), "cmV2ZWFsZWQ=", sealed.getCurrentHash());
@@ -394,14 +517,17 @@ class ReferendumControllerWebMvcTest {
         invalid.markInvalid("corrupted payload format");
 
         ReferendumDetailsResponse details = new ReferendumDetailsResponse(
-                1L, "Test", "Q?", false, List.of("TAK", "NIE"),
-                "1", "2", "dGFsbHlQdWJsaWNLZXk=", true, Map.of("TAK", 1, "NIE", 0), 1,
+                1L, "Test", "Q?", ReferendumStatus.TALLIED, false, List.of("TAK", "NIE"),
+                "1", "2", "dGFsbHlQdWJsaWNLZXk=", 3, 2, 3, 2, "-----BEGIN PRIVATE KEY-----",
+                true, Map.of("TAK", 1, "NIE", 0), 1,
                 List.of(BlockDto.from(sealed), BlockDto.from(revealed), BlockDto.from(invalid))
         );
         when(blockchain.getReferendumDetails(1L)).thenReturn(details);
 
         mockMvc.perform(get("/api/referendums/1"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("TALLIED"))
+                .andExpect(jsonPath("$.revealedTallyPrivateKeyPem").value("-----BEGIN PRIVATE KEY-----"))
                 .andExpect(jsonPath("$.blocks[0].commitmentHex").value("ff"))
                 .andExpect(jsonPath("$.blocks[0].cleanSignature").value("98765"))
                 .andExpect(jsonPath("$.blocks[0].encryptedOpening").value("c2VhbGVk"))

@@ -4,7 +4,8 @@
   "roles": {
     "realm": [
       { "name": "ADMIN" },
-      { "name": "VOTER" }
+      { "name": "VOTER" },
+      { "name": "COMMISSION" }
     ]
   },
   "clients": [
@@ -54,6 +55,42 @@
         { "type": "password", "value": "voter123", "temporary": false }
       ],
       "realmRoles": ["VOTER"]
+    },
+    {
+      "username": "commission1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Commission",
+      "lastName": "Member 1",
+      "email": "commission1@ereferendum.local",
+      "credentials": [
+        { "type": "password", "value": "commission123", "temporary": false }
+      ],
+      "realmRoles": ["COMMISSION"]
+    },
+    {
+      "username": "commission2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Commission",
+      "lastName": "Member 2",
+      "email": "commission2@ereferendum.local",
+      "credentials": [
+        { "type": "password", "value": "commission123", "temporary": false }
+      ],
+      "realmRoles": ["COMMISSION"]
+    },
+    {
+      "username": "commission3",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Commission",
+      "lastName": "Member 3",
+      "email": "commission3@ereferendum.local",
+      "credentials": [
+        { "type": "password", "value": "commission123", "temporary": false }
+      ],
+      "realmRoles": ["COMMISSION"]
     }
   ]
 }

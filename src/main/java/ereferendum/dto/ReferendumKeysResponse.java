@@ -1,5 +1,7 @@
 package ereferendum.dto;
 
+import ereferendum.model.ReferendumStatus;
+
 import java.util.List;
 
 /**
@@ -10,6 +12,7 @@ public record ReferendumKeysResponse(
         Long id,
         String title,
         String question,
+        ReferendumStatus status,
         boolean pollsOpen,
         List<String> allowedAnswers,
         String adminModulusN,

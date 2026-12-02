@@ -1,30 +1,37 @@
 package ereferendum.service;
 
+import ereferendum.crypto.AesGcmCrypto;
 import ereferendum.crypto.BlindSignatureMath;
 import ereferendum.crypto.RsaKeys;
+import ereferendum.crypto.ShamirSecretSharing;
 import ereferendum.crypto.VoteCommitment;
 import ereferendum.dto.BlockDto;
+import ereferendum.dto.KeyShareClaimResponse;
+import ereferendum.dto.KeyShareSubmitResponse;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.dto.ReferendumKeysResponse;
 import ereferendum.exception.ReferendumStateException;
 import ereferendum.model.Block;
+import ereferendum.model.CommissionKeyShare;
 import ereferendum.model.Referendum;
+import ereferendum.model.ReferendumStatus;
 import ereferendum.repository.BlockRepository;
+import ereferendum.repository.CommissionKeyShareRepository;
 import ereferendum.repository.ReferendumRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Qualifier;
-import java.nio.charset.StandardCharsets;
-import java.security.interfaces.RSAPublicKey;
-
-import java.util.*;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.*;
 
 /**
- * Public ballot ledger and automatic tallying authority for the e-referendum.
- * Accepts anonymously submitted ballots signed by the ElectionAdmin, stores them in a hash-linked
- * chain of blocks in PostgreSQL, and decrypts all votes using its Tally RSA private key once polls close.
+ * Public ballot ledger and threshold tallying authority for the e-referendum.
+ * Protects each referendum's Tally RSA private key with Shamir's Secret Sharing (k-of-n)
+ * held by commission members and decrypts ballots only after k valid shares are submitted.
  */
 @Service
 @Transactional(readOnly = true)
@@ -34,20 +41,29 @@ public class VotingBlockchain {
     private static final int MAX_ANSWER_UTF8_BYTES = 120;
     private static final String GENESIS_PREV_HASH = "0000000000000000";
 
-    // Key pair used for automatic ballot decryption after polls close
-    private final RsaKeys tallyKeys;
-
     private final ReferendumRepository referendumRepository;
     private final BlockRepository blockRepository;
+    private final CommissionKeyShareRepository shareRepository;
+    private final int tallySharesTotal;
+    private final int tallyThreshold;
 
     public VotingBlockchain(
-            @Qualifier("tallyRsaKeys") RsaKeys tallyKeys,
             ReferendumRepository referendumRepository,
-            BlockRepository blockRepository
+            BlockRepository blockRepository,
+            CommissionKeyShareRepository shareRepository,
+            @Value("${ereferendum.tally.shares:3}") int tallySharesTotal,
+            @Value("${ereferendum.tally.threshold:2}") int tallyThreshold
     ) {
-        this.tallyKeys = tallyKeys;
+        if (tallyThreshold < 2 || tallySharesTotal < tallyThreshold) {
+            throw new IllegalArgumentException(
+                    "Invalid threshold configuration: requires threshold >= 2 and shares >= threshold"
+            );
+        }
         this.referendumRepository = referendumRepository;
         this.blockRepository = blockRepository;
+        this.shareRepository = shareRepository;
+        this.tallySharesTotal = tallySharesTotal;
+        this.tallyThreshold = tallyThreshold;
     }
 
     public RSAPublicKey getAdminPublicKey(Long referendumId) {
@@ -56,7 +72,7 @@ public class VotingBlockchain {
         return RsaKeys.publicKeyFromPem(publicKeyPem);
     }
 
-    // Validates inputs, trims whitespace, and creates a new open referendum in the database
+    // Validates inputs, generates per-referendum Admin and Tally RSA keys, splits the AES envelope key, and enters KEY_CEREMONY
     @Transactional
     public Referendum createReferendum(String title, String question, List<String> allowedAnswers) {
         if (title == null || title.isBlank() || question == null || question.isBlank()) {
@@ -64,9 +80,87 @@ public class VotingBlockchain {
         }
         List<String> normalizedAnswers = validateAndNormalizeAnswers(allowedAnswers);
         RsaKeys adminKeys = RsaKeys.generate();
-        return referendumRepository.save(new Referendum(
-                title.trim(), question.trim(), normalizedAnswers, adminKeys, tallyKeys.publicKeyFingerprint()
-        ));
+        RsaKeys tallyKeys = RsaKeys.generate();
+        String tallyPublicKeyPem = tallyKeys.publicKeyPem();
+        String tallyFingerprint = tallyKeys.publicKeyFingerprint();
+
+        byte[] aesKey = AesGcmCrypto.generateKey();
+        Referendum savedReferendum;
+        List<ShamirSecretSharing.Share> shares;
+        try {
+            byte[] aad = AesGcmCrypto.tallyKeyAad(tallyFingerprint);
+            String encryptedTallyPrivateKey = AesGcmCrypto.encrypt(tallyKeys.privateKeyPem(), aesKey, aad);
+            shares = ShamirSecretSharing.split(aesKey, tallySharesTotal, tallyThreshold);
+            savedReferendum = referendumRepository.save(new Referendum(
+                    title.trim(),
+                    question.trim(),
+                    normalizedAnswers,
+                    adminKeys,
+                    tallyPublicKeyPem,
+                    tallyFingerprint,
+                    encryptedTallyPrivateKey,
+                    tallySharesTotal,
+                    tallyThreshold
+            ));
+        } finally {
+            Arrays.fill(aesKey, (byte) 0);
+        }
+
+        List<CommissionKeyShare> shareEntities = shares.stream()
+                .map(share -> new CommissionKeyShare(
+                        savedReferendum,
+                        share.index(),
+                        ShamirSecretSharing.computeShareHash(tallyFingerprint, share.index(), share.value()),
+                        share.value().toString(16)
+                ))
+                .toList();
+        shareRepository.saveAll(shareEntities);
+        return savedReferendum;
+    }
+
+    // Claims one Shamir key share for a commission member, wipes it from DB, and opens polls once all N shares are claimed
+    @Transactional
+    public KeyShareClaimResponse claimKeyShare(Long referendumId, String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new SecurityException("Rejected: Member ID cannot be blank");
+        }
+
+        Referendum referendum = getReferendumForUpdate(referendumId);
+        if (referendum.getStatus() != ReferendumStatus.KEY_CEREMONY) {
+            throw new ReferendumStateException("Key ceremony is already complete");
+        }
+
+        if (shareRepository.existsByReferendumIdAndMemberId(referendumId, memberId)) {
+            throw new SecurityException("Rejected: member has already claimed a key share");
+        }
+
+        CommissionKeyShare slot = shareRepository
+                .findFirstByReferendumIdAndClaimedFalseOrderByShareIndexAsc(referendumId)
+                .orElseThrow(() -> new ReferendumStateException("All key shares have already been claimed"));
+
+        String shareHex = slot.claim(memberId);
+        shareRepository.save(slot);
+
+        List<CommissionKeyShare> allShares = shareRepository.findByReferendumIdOrderByShareIndexAsc(referendumId);
+        int claimedCount = (int) allShares.stream().filter(CommissionKeyShare::isClaimed).count();
+        if (claimedCount == referendum.getTallySharesTotal()) {
+            boolean anyPending = allShares.stream().anyMatch(s -> s.getPendingShareValue() != null);
+            if (anyPending) {
+                throw new IllegalStateException("Cannot open polls while unclaimed share values remain");
+            }
+            referendum.openPolls();
+            referendumRepository.save(referendum);
+        }
+
+        return new KeyShareClaimResponse(
+                referendumId,
+                slot.getShareIndex(),
+                shareHex,
+                referendum.getTallyPublicKeyFingerprint(),
+                claimedCount,
+                referendum.getTallySharesTotal(),
+                referendum.getStatus()
+        );
     }
 
     // Ensures the referendum has at least two unique, non-blank answers and trims whitespace
@@ -141,9 +235,8 @@ public class VotingBlockchain {
         Referendum referendum = getReferendumForUpdate(referendumId);
 
         if (!referendum.isPollsOpen()) {
-            throw new SecurityException("Rejected: polls are closed");
+            throw new SecurityException("Rejected: polls are not open");
         }
-        requireMatchingTallyKey(referendum);
 
         if (blockRepository.existsByReferendumIdAndCommitmentX(referendumId, commitmentX)) {
             throw new SecurityException("Rejected: This ballot commitment is already on the blockchain");
@@ -159,33 +252,123 @@ public class VotingBlockchain {
         return newIndex;
     }
 
-    // Closes voting for the referendum, decrypts all stored ballots, and returns the final public state
+    // Freezes voting (OPEN -> CLOSED) and wipes Admin RSA private key without decrypting ballots
     @Transactional
-    public ReferendumDetailsResponse closePollsAndRevealAll(Long referendumId) {
+    public ReferendumDetailsResponse closePolls(Long referendumId) {
         Referendum referendum = getReferendumForUpdate(referendumId);
-        if (!referendum.isPollsOpen()) {
-            throw new ReferendumStateException("Polls are already closed");
+        if (referendum.getStatus() != ReferendumStatus.OPEN) {
+            throw new ReferendumStateException("Polls can only be closed while OPEN");
         }
-        requireMatchingTallyKey(referendum);
 
         referendum.closePolls();
         referendumRepository.save(referendum);
 
-        List<Block> blocks = getBlocks(referendumId);
-        for (Block block : blocks) {
-            revealBlock(block, referendum.getAllowedAnswers());
+        return buildReferendumDetails(
+                referendum,
+                getBlocks(referendumId),
+                shareRepository.findByReferendumIdOrderByShareIndexAsc(referendumId)
+        );
+    }
+
+    // Accepts a commission member's share while CLOSED; once K shares are submitted, reconstructs the key and tallies ballots
+    @Transactional
+    public KeyShareSubmitResponse submitKeyShare(Long referendumId, String memberId, int shareIndex, String shareValueHex) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new SecurityException("Rejected: Member ID cannot be blank");
         }
-        blockRepository.saveAll(blocks);
-        return buildReferendumDetails(referendum, blocks);
+
+        BigInteger shareValue = ShamirSecretSharing.parseShareValue(shareValueHex);
+
+        Referendum referendum = getReferendumForUpdate(referendumId);
+        if (referendum.getStatus() != ReferendumStatus.CLOSED) {
+            throw new ReferendumStateException("Key shares can only be submitted while polls are CLOSED");
+        }
+
+        CommissionKeyShare memberShare = shareRepository.findByReferendumIdAndMemberId(referendumId, memberId)
+                .orElseThrow(() -> new SecurityException("Rejected: caller does not hold a key share for this referendum"));
+
+        if (memberShare.isSubmitted()) {
+            throw new ReferendumStateException("Key share already submitted");
+        }
+
+        if (memberShare.getShareIndex() != shareIndex
+                || !ShamirSecretSharing.verifyShareHash(
+                        memberShare.getShareHash(),
+                        referendum.getTallyPublicKeyFingerprint(),
+                        shareIndex,
+                        shareValue)) {
+            throw new SecurityException("Rejected: invalid key share");
+        }
+
+        memberShare.recordSubmission(shareValue.toString(16));
+        shareRepository.save(memberShare);
+
+        List<CommissionKeyShare> allShares = shareRepository.findByReferendumIdOrderByShareIndexAsc(referendumId);
+        List<ShamirSecretSharing.Share> submittedShares = allShares.stream()
+                .filter(CommissionKeyShare::isSubmitted)
+                .map(s -> new ShamirSecretSharing.Share(
+                        s.getShareIndex(),
+                        ShamirSecretSharing.parseShareValue(s.getSubmittedShareValue())
+                ))
+                .toList();
+
+        boolean tallied = false;
+        if (submittedShares.size() >= referendum.getTallyThreshold()) {
+            byte[] aesKey;
+            try {
+                aesKey = ShamirSecretSharing.combine(submittedShares, referendum.getTallyThreshold());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("Failed to reconstruct tally AES key from verified shares", e);
+            }
+
+            try {
+                byte[] aad = AesGcmCrypto.tallyKeyAad(referendum.getTallyPublicKeyFingerprint());
+                String tallyPrivateKeyPem;
+                try {
+                    tallyPrivateKeyPem = AesGcmCrypto.decrypt(referendum.getEncryptedTallyPrivateKey(), aesKey, aad);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalStateException("Failed to decrypt referendum tally private key", e);
+                }
+
+                RSAPrivateKey tallyPrivateKey = RsaKeys.privateKeyFromPem(tallyPrivateKeyPem);
+                RSAPublicKey tallyPublicKey = RsaKeys.publicKeyFromPem(referendum.getTallyPublicKeyPem());
+                if (!tallyPrivateKey.getModulus().equals(tallyPublicKey.getModulus())) {
+                    throw new IllegalStateException("Decrypted tally private key does not match referendum public key");
+                }
+
+                List<Block> blocks = getBlocks(referendumId);
+                for (Block block : blocks) {
+                    revealBlock(block, referendum.getAllowedAnswers(), tallyPrivateKey);
+                }
+                blockRepository.saveAll(blocks);
+
+                referendum.markTallied(tallyPrivateKeyPem);
+                referendumRepository.save(referendum);
+                tallied = true;
+            } finally {
+                Arrays.fill(aesKey, (byte) 0);
+            }
+
+            allShares.forEach(CommissionKeyShare::wipeSubmittedShare);
+            shareRepository.saveAll(allShares);
+        }
+
+        return new KeyShareSubmitResponse(
+                referendumId,
+                submittedShares.size(),
+                referendum.getTallyThreshold(),
+                referendum.getStatus(),
+                tallied
+        );
     }
 
     private record DecryptedOpening(String candidate, String salt, String invalidReason) {}
 
     // Decrypts and validates a ballot opening against its commitment and allowed referendum answers
-    private DecryptedOpening decryptAndValidateOpening(Block block, List<String> allowedAnswers) {
+    private DecryptedOpening decryptAndValidateOpening(Block block, List<String> allowedAnswers, RSAPrivateKey tallyPrivateKey) {
         try {
             String decryptedPayload = VoteCommitment.decryptOpening(
-                    block.getEncryptedOpening(), tallyKeys.privateKey()
+                    block.getEncryptedOpening(), tallyPrivateKey
             );
 
             String[] parts = decryptedPayload.split(":", 2);
@@ -211,8 +394,8 @@ public class VotingBlockchain {
     }
 
     // Decrypts a single ballot and verifies that the vote matches its original SHA-256 commitment
-    private void revealBlock(Block block, List<String> allowedAnswers) {
-        DecryptedOpening opening = decryptAndValidateOpening(block, allowedAnswers);
+    private void revealBlock(Block block, List<String> allowedAnswers, RSAPrivateKey tallyPrivateKey) {
+        DecryptedOpening opening = decryptAndValidateOpening(block, allowedAnswers, tallyPrivateKey);
         if (opening.invalidReason() != null) {
             block.markInvalid(opening.invalidReason());
         } else {
@@ -220,8 +403,34 @@ public class VotingBlockchain {
         }
     }
 
-    // Audits the referendum's blockchain: hash links, Admin RSA signatures, and post-close reveal integrity
-    private boolean isChainValid(Referendum referendum, RSAPublicKey adminPublicKey, List<Block> blocks) {
+    // Audits the referendum's blockchain: lifecycle invariants, hash links, Admin RSA signatures, and reveal integrity
+    private boolean isChainValid(Referendum referendum, RSAPublicKey adminPublicKey, RSAPublicKey tallyPublicKey, List<Block> blocks) {
+        ReferendumStatus status = referendum.getStatus();
+        RSAPrivateKey revealedTallyPrivateKey = null;
+
+        if (status == ReferendumStatus.KEY_CEREMONY) {
+            return blocks.isEmpty() && referendum.getRevealedTallyPrivateKeyPem() == null;
+        }
+        if (status == ReferendumStatus.OPEN || status == ReferendumStatus.CLOSED) {
+            if (referendum.getRevealedTallyPrivateKeyPem() != null) {
+                return false;
+            }
+        } else if (status == ReferendumStatus.TALLIED) {
+            if (referendum.getRevealedTallyPrivateKeyPem() == null) {
+                return false;
+            }
+            try {
+                revealedTallyPrivateKey = RsaKeys.privateKeyFromPem(referendum.getRevealedTallyPrivateKeyPem());
+            } catch (IllegalStateException e) {
+                return false;
+            }
+            if (!revealedTallyPrivateKey.getModulus().equals(tallyPublicKey.getModulus())) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+
         for (int i = 0; i < blocks.size(); i++) {
             Block current = blocks.get(i);
 
@@ -244,25 +453,25 @@ public class VotingBlockchain {
                 return false;
             }
 
-            if (!isBlockRevealStateValid(current, referendum)) {
+            if (!isBlockRevealStateValid(current, referendum, revealedTallyPrivateKey)) {
                 return false;
             }
         }
         return true;
     }
 
-    private boolean isBlockRevealStateValid(Block block, Referendum referendum) {
+    private boolean isBlockRevealStateValid(Block block, Referendum referendum, RSAPrivateKey revealedTallyPrivateKey) {
         String candidate = block.getRevealedCandidate();
         String salt = block.getRevealedSalt();
 
-        if (referendum.isPollsOpen()) {
+        if (referendum.getStatus() != ReferendumStatus.TALLIED) {
             return !block.isInvalid() && candidate == null && salt == null;
         }
 
         if (block.isInvalid()) {
             return candidate == null
                     && salt == null
-                    && decryptAndValidateOpening(block, referendum.getAllowedAnswers()).invalidReason() != null;
+                    && decryptAndValidateOpening(block, referendum.getAllowedAnswers(), revealedTallyPrivateKey).invalidReason() != null;
         }
 
         if (candidate == null || candidate.isBlank() || salt == null || salt.isBlank()) {
@@ -304,55 +513,66 @@ public class VotingBlockchain {
     // Fetches referendum metadata and public RSA keys without loading blocks or auditing the chain
     public ReferendumKeysResponse getReferendumKeys(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
-        requireMatchingTallyKey(referendum);
         RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
+        RSAPublicKey tallyPublicKey = RsaKeys.publicKeyFromPem(referendum.getTallyPublicKeyPem());
         return new ReferendumKeysResponse(
                 referendum.getId(),
                 referendum.getTitle(),
                 referendum.getQuestion(),
+                referendum.getStatus(),
                 referendum.isPollsOpen(),
                 List.copyOf(referendum.getAllowedAnswers()),
                 adminPublicKey.getModulus().toString(),
                 adminPublicKey.getPublicExponent().toString(),
-                tallyKeys.publicKeyBase64()
+                RsaKeys.publicKeyBase64(tallyPublicKey)
         );
     }
 
-    // Builds the full public state of a referendum in a single fetch of referendum and blocks
+    // Builds the full public state of a referendum in a single fetch of referendum, blocks, and share metadata
     // shortcut: loads and verifies all blocks per request, paginate blocks and split audit when scaling to thousands of ballots
     public ReferendumDetailsResponse getReferendumDetails(Long referendumId) {
         Referendum referendum = getReferendum(referendumId);
         List<Block> blocks = getBlocks(referendumId);
-        return buildReferendumDetails(referendum, blocks);
+        List<CommissionKeyShare> shares = shareRepository.findByReferendumIdOrderByShareIndexAsc(referendumId);
+        return buildReferendumDetails(referendum, blocks, shares);
     }
 
-    private ReferendumDetailsResponse buildReferendumDetails(Referendum referendum, List<Block> blocks) {
-        requireMatchingTallyKey(referendum);
+    private ReferendumDetailsResponse buildReferendumDetails(
+            Referendum referendum,
+            List<Block> blocks,
+            List<CommissionKeyShare> shares
+    ) {
         RSAPublicKey adminPublicKey = RsaKeys.publicKeyFromPem(referendum.getAdminPublicKeyPem());
+        RSAPublicKey tallyPublicKey = RsaKeys.publicKeyFromPem(referendum.getTallyPublicKeyPem());
         List<BlockDto> blockDtos = blocks.stream()
                 .map(BlockDto::from)
                 .toList();
+        int claimedShares = (int) shares.stream().filter(CommissionKeyShare::isClaimed).count();
+        int submittedShares = (int) shares.stream().filter(CommissionKeyShare::isSubmitted).count();
+        String revealedKey = referendum.getStatus() == ReferendumStatus.TALLIED
+                ? referendum.getRevealedTallyPrivateKeyPem()
+                : null;
 
         return new ReferendumDetailsResponse(
                 referendum.getId(),
                 referendum.getTitle(),
                 referendum.getQuestion(),
+                referendum.getStatus(),
                 referendum.isPollsOpen(),
                 List.copyOf(referendum.getAllowedAnswers()),
                 adminPublicKey.getModulus().toString(),
                 adminPublicKey.getPublicExponent().toString(),
-                tallyKeys.publicKeyBase64(),
-                isChainValid(referendum, adminPublicKey, blocks),
+                RsaKeys.publicKeyBase64(tallyPublicKey),
+                referendum.getTallySharesTotal(),
+                referendum.getTallyThreshold(),
+                claimedShares,
+                submittedShares,
+                revealedKey,
+                isChainValid(referendum, adminPublicKey, tallyPublicKey, blocks),
                 countVotes(referendum, blocks),
                 countInvalidBallots(blocks),
                 blockDtos
         );
-    }
-
-    private void requireMatchingTallyKey(Referendum referendum) {
-        if (!tallyKeys.publicKeyFingerprint().equals(referendum.getTallyPublicKeyFingerprint())) {
-            throw new IllegalStateException("Active Tally RSA key does not match referendum key fingerprint");
-        }
     }
 
     private Referendum getReferendumForUpdate(Long referendumId) {

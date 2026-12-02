@@ -42,7 +42,7 @@ public class ElectionAdmin {
                 .orElseThrow(() -> new NoSuchElementException("Referendum not found: " + referendumId));
 
         if (!referendum.isPollsOpen()) {
-            throw new SecurityException("Rejected: polls are closed");
+            throw new SecurityException("Rejected: polls are not open");
         }
 
         RSAPrivateKey adminPrivateKey = RsaKeys.privateKeyFromPem(referendum.getAdminPrivateKeyPem());

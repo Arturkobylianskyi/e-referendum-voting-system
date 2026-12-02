@@ -1,10 +1,6 @@
 package ereferendum.crypto;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -19,7 +15,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * Holder for a 2048-bit RSA key pair with PEM persistence support.
+ * Holder for a 2048-bit RSA key pair with PEM encoding/decoding helpers.
  */
 public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
 
@@ -36,35 +32,23 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
         }
     }
 
-    // Loads an existing RSA key pair from PEM files, or generates and persists a new one on first startup
-    public static RsaKeys loadOrGenerate(Path directory, String keyName) {
-        Path publicPath = directory.resolve(keyName + "-public.pem");
-        Path privatePath = directory.resolve(keyName + "-private.pem");
-
-        boolean pubExists = Files.exists(publicPath);
-        boolean privExists = Files.exists(privatePath);
-
-        if (pubExists && privExists) {
-            return loadFromPem(publicPath, privatePath);
-        }
-        if (pubExists || privExists) {
-            throw new IllegalStateException("Incomplete RSA key pair for '" + keyName + "' in " + directory);
-        }
-
-        RsaKeys generated = generate();
-        saveToPem(generated, directory, publicPath, privatePath);
-        return generated;
-    }
-
     // Returns X.509 SPKI public key as Base64
     public String publicKeyBase64() {
-        return Base64.getEncoder().encodeToString(publicKey.getEncoded());
+        return publicKeyBase64(publicKey);
+    }
+
+    public static String publicKeyBase64(RSAPublicKey key) {
+        return Base64.getEncoder().encodeToString(key.getEncoded());
     }
 
     // Returns SHA-256 hex fingerprint of the X.509 SPKI public key
     public String publicKeyFingerprint() {
+        return publicKeyFingerprint(publicKey);
+    }
+
+    public static String publicKeyFingerprint(RSAPublicKey key) {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(publicKey.getEncoded());
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(key.getEncoded());
             return HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
@@ -88,34 +72,6 @@ public record RsaKeys(RSAPublicKey publicKey, RSAPrivateKey privateKey) {
             return (RSAPrivateKey) keyFactory.generatePrivate(new PKCS8EncodedKeySpec(privBytes));
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new IllegalStateException("Failed to decode RSA private key from PEM", e);
-        }
-    }
-
-    private static RsaKeys loadFromPem(Path publicPath, Path privatePath) {
-        try {
-            String pubPem = Files.readString(publicPath, StandardCharsets.UTF_8);
-            String privPem = Files.readString(privatePath, StandardCharsets.UTF_8);
-            RSAPublicKey publicKey = publicKeyFromPem(pubPem);
-            RSAPrivateKey privateKey = privateKeyFromPem(privPem);
-            if (!publicKey.getModulus().equals(privateKey.getModulus())) {
-                throw new IllegalStateException("RSA public and private PEM files do not match");
-            }
-            return new RsaKeys(publicKey, privateKey);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to load RSA keys from PEM files", e);
-        }
-    }
-
-    private static void saveToPem(RsaKeys keys, Path directory, Path publicPath, Path privatePath) {
-        try {
-            Files.createDirectories(directory);
-            Files.writeString(publicPath, keys.publicKeyPem(), StandardCharsets.UTF_8);
-            if (privatePath.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-                Files.createFile(privatePath, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            }
-            Files.writeString(privatePath, keys.privateKeyPem(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to persist RSA keys to PEM files", e);
         }
     }
 

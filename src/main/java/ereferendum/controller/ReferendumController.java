@@ -3,19 +3,19 @@ package ereferendum.controller;
 import ereferendum.dto.*;
 import ereferendum.service.ElectionAdmin;
 import ereferendum.service.VotingBlockchain;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 import java.math.BigInteger;
 import java.security.Principal;
 import java.util.List;
 
 /**
- * REST controller exposing public, voter, and admin endpoints
+ * REST controller exposing public, voter, commission, and admin endpoints
  */
 @RestController
 @RequestMapping("/api/referendums")
@@ -53,7 +53,7 @@ public class ReferendumController {
         return blockchain.getReferendumDetails(id);
     }
 
-    // Admin: create a new referendum
+    // Admin: create a new referendum in KEY_CEREMONY state
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create a new referendum (ADMIN)")
@@ -62,6 +62,15 @@ public class ReferendumController {
         return ReferendumSummaryResponse.from(
                 blockchain.createReferendum(request.title(), request.question(), request.allowedAnswers())
         );
+    }
+
+    // Commission: claim a Shamir key share during KEY_CEREMONY (opens polls once all N shares are claimed)
+    @PostMapping("/{id}/shares/claim")
+    @Operation(summary = "Claim a threshold decryption key share during the key ceremony (COMMISSION)")
+    @SecurityRequirement(name = "bearerAuth")
+    public KeyShareClaimResponse claimKeyShare(@PathVariable Long id, Principal principal) {
+        String memberId = (principal != null) ? principal.getName() : null;
+        return blockchain.claimKeyShare(id, memberId);
     }
 
     // Voter: request an RSA blind signature on a blinded vote commitment
@@ -95,11 +104,24 @@ public class ReferendumController {
         return new BallotSubmitResponse(blockIndex);
     }
 
-    // Admin: close the referendum, automatically decrypt all ballots, and return final results
+    // Admin: close voting (OPEN -> CLOSED) without decrypting ballots
     @PostMapping("/{id}/close")
-    @Operation(summary = "Close referendum polls and reveal all ballots (ADMIN)")
+    @Operation(summary = "Close referendum polls without decrypting ballots (ADMIN)")
     @SecurityRequirement(name = "bearerAuth")
     public ReferendumDetailsResponse closeReferendum(@PathVariable Long id) {
-        return blockchain.closePollsAndRevealAll(id);
+        return blockchain.closePolls(id);
+    }
+
+    // Commission: submit a verified Shamir key share while CLOSED (decrypts and tallies once K shares are received)
+    @PostMapping("/{id}/shares/submit")
+    @Operation(summary = "Submit a threshold decryption key share after polls close (COMMISSION)")
+    @SecurityRequirement(name = "bearerAuth")
+    public KeyShareSubmitResponse submitKeyShare(
+            @PathVariable Long id,
+            @Valid @RequestBody SubmitKeyShareRequest request,
+            Principal principal
+    ) {
+        String memberId = (principal != null) ? principal.getName() : null;
+        return blockchain.submitKeyShare(id, memberId, request.shareIndex(), request.shareValue());
     }
 }
