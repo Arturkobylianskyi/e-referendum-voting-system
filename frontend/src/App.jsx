@@ -1,6 +1,7 @@
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
+import HomePage from './pages/HomePage.jsx'
 
 function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' }) {
   return (
@@ -50,15 +51,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route
-          path="/"
-          element={
-            <StubPage
-              title="Referenda"
-              description="Lista publicznych referendów oraz ich aktualny status."
-            />
-          }
-        />
+        <Route path="/" element={<HomePage />} />
         <Route path="/referendums/:id" element={<ReferendumStub />} />
         <Route
           path="/verify"
