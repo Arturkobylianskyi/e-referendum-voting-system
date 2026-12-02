@@ -1,5 +1,6 @@
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
+import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 
 function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' }) {
   return (
@@ -99,15 +100,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="/auth/callback"
-          element={
-            <StubPage
-              title="Kończenie logowania"
-              description="Obsługa powrotu z dostawcy tożsamości Keycloak (OIDC + PKCE)."
-            />
-          }
-        />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

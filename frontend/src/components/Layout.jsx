@@ -1,4 +1,11 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { getInitials, getPrimaryRoleMeta } from '../auth.js'
+import { useAuth } from '../useAuth.js'
+
+const SUPPORTS_NATIVE_POPOVER =
+  typeof HTMLElement !== 'undefined' &&
+  Object.hasOwn(HTMLElement.prototype, 'popover')
 
 function BrandLogo() {
   return (
@@ -21,7 +28,58 @@ function BrandLogo() {
   )
 }
 
+function ChevronDownIcon({ className }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M4 6l4 4 4-4"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function toggleFallbackPopover(ref, action = 'toggle') {
+  const el = ref.current
+  if (!el || SUPPORTS_NATIVE_POPOVER) return
+  if (action === 'hide') el.classList.remove(':popover-open')
+  else el.classList.toggle(':popover-open')
+}
+
+function closePopover(ref) {
+  const el = ref.current
+  if (!el) return
+  if (SUPPORTS_NATIVE_POPOVER && typeof el.hidePopover === 'function') {
+    try {
+      el.hidePopover()
+    } catch {
+      // Popover already closed
+    }
+  } else {
+    el.classList.remove(':popover-open')
+  }
+}
+
 export default function Layout() {
+  const { user, isAuthenticated, isLoading, hasRole, login, logout } = useAuth()
+  const location = useLocation()
+  const userMenuPopoverRef = useRef(null)
+
+  const isAdmin = hasRole('ADMIN')
+  const isCommission = hasRole('COMMISSION')
+  const roleMeta = user ? getPrimaryRoleMeta(user.roles) : null
+  const currentPath = `${location.pathname}${location.search}${location.hash}`
+
   return (
     <>
       <div
@@ -64,8 +122,90 @@ export default function Layout() {
                   Sprawdź swój głos
                 </NavLink>
               </li>
+              {isCommission ? (
+                <li>
+                  <NavLink className="site-nav__link" to="/commission">
+                    Panel komisji
+                  </NavLink>
+                </li>
+              ) : null}
+              {isAdmin ? (
+                <li>
+                  <NavLink className="site-nav__link" to="/admin">
+                    Panel administratora
+                  </NavLink>
+                </li>
+              ) : null}
             </ul>
           </nav>
+
+          <div className="header-auth">
+            {isAuthenticated && user && roleMeta ? (
+              <>
+                <button
+                  type="button"
+                  className="user-menu-btn popover-trigger"
+                  popoverTarget="user-menu-popover"
+                  onClick={() => toggleFallbackPopover(userMenuPopoverRef)}
+                >
+                  <span
+                    className={`user-avatar${roleMeta.avatarClass ? ` ${roleMeta.avatarClass}` : ''}`}
+                    aria-hidden="true"
+                  >
+                    {getInitials(user.name)}
+                  </span>
+                  <span className="user-login">{user.username}</span>
+                  <span className="visually-hidden">
+                    {' '}
+                    — menu konta ({roleMeta.label})
+                  </span>
+                  <ChevronDownIcon className="user-menu__chevron" />
+                </button>
+
+                <div
+                  id="user-menu-popover"
+                  ref={userMenuPopoverRef}
+                  popover="auto"
+                  className="accounts-popover user-menu-popover"
+                >
+                  <div className="stack stack--sm">
+                    <strong className="user-menu__name">{user.name}</strong>
+                    <div className="row">
+                      <span className="mono subtle user-menu__username">
+                        {user.username}
+                      </span>
+                      <span
+                        className={`pill ${roleMeta.badgeClass} user-menu__pill`}
+                      >
+                        {roleMeta.label}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="divider-top user-menu__actions">
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm btn--full"
+                      onClick={() => {
+                        closePopover(userMenuPopoverRef)
+                        logout()
+                      }}
+                    >
+                      Wyloguj się
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--primary btn--header-login"
+                disabled={isLoading}
+                onClick={() => login(currentPath)}
+              >
+                {isLoading ? 'Sprawdzanie sesji…' : 'Zaloguj się'}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -98,6 +238,16 @@ export default function Layout() {
                   <li>
                     <Link to="/verify">Sprawdź swój głos</Link>
                   </li>
+                  {isCommission ? (
+                    <li>
+                      <Link to="/commission">Panel komisji</Link>
+                    </li>
+                  ) : null}
+                  {isAdmin ? (
+                    <li>
+                      <Link to="/admin">Panel administratora</Link>
+                    </li>
+                  ) : null}
                 </ul>
               </div>
               <div className="site-footer__col">

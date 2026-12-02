@@ -445,6 +445,57 @@ button:disabled {
   color: var(--ink-subtle);
 }
 
+.user-menu__name {
+  font-size: 14px;
+}
+
+.user-menu__username {
+  font-size: 12px;
+}
+
+.user-menu__pill {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+.user-menu__actions {
+  padding-top: 10px;
+}
+
+.user-menu__chevron {
+  color: var(--ink-subtle);
+}
+
+.btn--header-login {
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.btn--full {
+  width: 100%;
+}
+
+.auth-callback {
+  width: 100%;
+  max-width: 540px;
+  margin: 24px auto 0;
+}
+
+.auth-callback__title {
+  font-size: 26px;
+}
+
+.auth-callback__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.auth-callback__detail {
+  margin: 0;
+  font-size: 13px;
+}
+
 /* ===== Layout Containers & Typography ===== */
 .page-main {
   flex: 1;
