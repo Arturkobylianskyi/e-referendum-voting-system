@@ -1,10 +1,3 @@
-export const REFERENDUM_STATUS_ORDER = [
-  'KEY_CEREMONY',
-  'OPEN',
-  'CLOSED',
-  'TALLIED',
-]
-
 export const REFERENDUM_STATUS_META = {
   KEY_CEREMONY: {
     label: 'W przygotowaniu',

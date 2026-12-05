@@ -390,61 +390,6 @@ button:disabled {
   }
 }
 
-.accounts-popover__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.accounts-popover__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-subtle);
-}
-
-.accounts-popover__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.accounts-popover__item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-row);
-}
-
-.accounts-popover__meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.accounts-popover__cred {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-primary);
-}
-
-.accounts-popover__desc {
-  font-size: 12px;
-  color: var(--ink-subtle);
-}
-
 .user-menu__name {
   font-size: 14px;
 }
@@ -506,10 +451,6 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 28px;
-}
-
-.page-main--narrow {
-  max-width: 780px;
 }
 
 .page-head {
@@ -589,18 +530,8 @@ button:disabled {
   border-color: var(--border-dashed);
 }
 
-.card--warn {
-  border-color: var(--warn-border);
-}
-
 .card--err {
   border-color: var(--err-border);
-}
-
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
-  gap: 16px;
 }
 
 .ref-list {
@@ -699,20 +630,13 @@ button:disabled {
   color: var(--warn-fg);
 }
 
-.kpi-box--err {
-  background: var(--err-bg);
-  border-color: var(--err-border);
-  color: var(--err-fg);
-}
-
 .kpi-box__label {
   font-size: 13px;
   color: var(--ink-subtle);
 }
 
 .kpi-box--ok .kpi-box__label,
-.kpi-box--warn .kpi-box__label,
-.kpi-box--err .kpi-box__label {
+.kpi-box--warn .kpi-box__label {
   color: inherit;
   font-weight: 600;
 }
@@ -731,8 +655,7 @@ button:disabled {
 }
 
 .kpi-box--ok .kpi-box__meta,
-.kpi-box--warn .kpi-box__meta,
-.kpi-box--err .kpi-box__meta {
+.kpi-box--warn .kpi-box__meta {
   color: inherit;
 }
 
@@ -896,14 +819,6 @@ button:disabled {
 }
 
 /* ===== Segmented Filter Bar ===== */
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .segmented {
   display: inline-flex;
   padding: 4px;
@@ -1074,13 +989,13 @@ button:disabled {
   gap: 6px;
 }
 
-:is(.input, .textarea, .select):is(:user-invalid, .user-invalid-fallback, [aria-invalid="true"]) {
+:is(.input, .textarea, .select):is(:user-invalid, [aria-invalid="true"]) {
   border-color: var(--err-fg);
   background: #FFF6F5;
 }
 
-:is(.input, .textarea, .select):is(:user-invalid, .user-invalid-fallback, [aria-invalid="true"]) + .error-msg,
-.answer-row:has(.input:is(:user-invalid, .user-invalid-fallback, [aria-invalid="true"])) + .error-msg {
+:is(.input, .textarea, .select):is(:user-invalid, [aria-invalid="true"]) + .error-msg,
+.answer-row:has(.input:is(:user-invalid, [aria-invalid="true"])) + .error-msg {
   display: flex;
 }
 
@@ -2111,23 +2026,57 @@ dialog.modal[open] {
   font-size: 14px;
 }
 
-.location-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-card);
-  color: var(--ink-secondary);
-  font-size: 13px;
-  font-weight: 500;
+/* ===== About Page ===== */
+.about-arch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  gap: 16px;
 }
 
-.location-pill--national {
+.about-card__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.about-flow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+
+.about-flow-card--auth {
   background: var(--bg-soft-blue);
-  border-color: #D6DEF8;
-  color: var(--accent-soft-fg);
+  border-color: #BFDBFE;
+}
+
+.about-flow-card--anon {
+  background: #F4FBF9;
+  border-color: var(--ok-border);
+}
+
+.about-flow-card__endpoint {
+  font-size: 14px;
+  word-break: break-word;
+}
+
+.about-lifecycle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+
+.about-lifecycle-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-row);
+  background: var(--bg-page);
 }
 
 /* ===== Utility Helpers ===== */

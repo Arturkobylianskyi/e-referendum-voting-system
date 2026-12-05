@@ -1,29 +1,12 @@
 import { Link, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
+import AboutPage from './pages/AboutPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import CommissionPage from './pages/CommissionPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ReferendumPage from './pages/ReferendumPage.jsx'
 import VerifyPage from './pages/VerifyPage.jsx'
-
-function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' }) {
-  return (
-    <section className="stack">
-      <div className="page-head">
-        <div className="page-head__copy">
-          {badge ? (
-            <div className="row">
-              <span className={`pill ${badgeVariant}`}>{badge}</span>
-            </div>
-          ) : null}
-          <h1 className="page-title">{title}</h1>
-          <p className="page-subtitle">{description}</p>
-        </div>
-      </div>
-    </section>
-  )
-}
 
 function NotFoundPage() {
   return (
@@ -50,15 +33,7 @@ export default function App() {
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/commission" element={<CommissionPage />} />
-        <Route
-          path="/about"
-          element={
-            <StubPage
-              title="O projekcie i nota akademicka"
-              description="Dokumentacja architektury bezpieczeństwa i zestaw kont testowych."
-            />
-          }
-        />
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

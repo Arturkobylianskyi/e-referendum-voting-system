@@ -49,11 +49,10 @@ function ChevronDownIcon({ className }) {
   )
 }
 
-function toggleFallbackPopover(ref, action = 'toggle') {
+function toggleFallbackPopover(ref) {
   const el = ref.current
   if (!el || SUPPORTS_NATIVE_POPOVER) return
-  if (action === 'hide') el.classList.remove(':popover-open')
-  else el.classList.toggle(':popover-open')
+  el.classList.toggle(':popover-open')
 }
 
 function closePopover(ref) {
