@@ -11,9 +11,10 @@ function isPointerOutside(event, dialog) {
 }
 
 // Light-dismiss fallback for <dialog closedby="any"> on browsers lacking closedBy (Safari)
-export function useDialogLightDismiss(dialogRef) {
+export function useDialogLightDismiss(dialogRef, active = true) {
   useEffect(() => {
     if (
+      !active ||
       typeof HTMLDialogElement === 'undefined' ||
       'closedBy' in HTMLDialogElement.prototype
     ) {
@@ -39,5 +40,5 @@ export function useDialogLightDismiss(dialogRef) {
       dialog.removeEventListener('pointerdown', onPointerDown)
       dialog.removeEventListener('pointerup', onPointerUp)
     }
-  }, [dialogRef])
+  }, [dialogRef, active])
 }

@@ -1988,6 +1988,65 @@ dialog.modal[open] {
   background: var(--accent);
 }
 
+.access-denied-card {
+  max-width: 680px;
+  margin: 16px auto;
+  align-items: flex-start;
+}
+
+.access-denied-card__title {
+  font-size: 30px;
+}
+
+.access-denied-card__text {
+  margin: 0;
+  font-size: 16px;
+}
+
+.access-denied-card__actions {
+  padding-top: 6px;
+}
+
+.page-head__pill {
+  align-self: flex-start;
+}
+
+.answer-item {
+  gap: 4px;
+}
+
+.answer-row {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.answer-remove-btn {
+  width: 46px;
+  padding: 0;
+  flex: none;
+}
+
+.admin-form-note {
+  font-size: 13px;
+}
+
+.admin-table__meta {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.admin-table__title-cell {
+  gap: 2px;
+}
+
+.admin-table__actions {
+  gap: 8px;
+}
+
+.error-msg--visible {
+  display: flex;
+}
+
 .location-pill {
   display: inline-flex;
   align-items: center;

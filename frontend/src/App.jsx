@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ReferendumPage from './pages/ReferendumPage.jsx'
 import VerifyPage from './pages/VerifyPage.jsx'
@@ -46,17 +47,7 @@ export default function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/referendums/:id" element={<ReferendumPage />} />
         <Route path="/verify" element={<VerifyPage />} />
-        <Route
-          path="/admin"
-          element={
-            <StubPage
-              title="Panel administratora"
-              description="Tworzenie referendów i zarządzanie cyklem głosowania."
-              badge="ADMIN"
-              badgeVariant="pill--admin"
-            />
-          }
-        />
+        <Route path="/admin" element={<AdminPage />} />
         <Route
           path="/commission"
           element={
