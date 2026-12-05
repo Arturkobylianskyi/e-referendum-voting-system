@@ -1,7 +1,8 @@
-import { Link, Route, Routes, useParams } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import ReferendumPage from './pages/ReferendumPage.jsx'
 
 function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' }) {
   return (
@@ -18,16 +19,6 @@ function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' })
         </div>
       </div>
     </section>
-  )
-}
-
-function ReferendumStub() {
-  const { id } = useParams()
-  return (
-    <StubPage
-      title={`Referendum #${id}`}
-      description="Widok szczegółów referendum, głosowania i rejestru głosów."
-    />
   )
 }
 
@@ -52,7 +43,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/referendums/:id" element={<ReferendumStub />} />
+        <Route path="/referendums/:id" element={<ReferendumPage />} />
         <Route
           path="/verify"
           element={

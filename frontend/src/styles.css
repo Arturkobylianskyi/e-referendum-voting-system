@@ -1818,6 +1818,119 @@ dialog.modal[open] {
   border-radius: var(--radius-control);
 }
 
+.ref-header {
+  gap: 14px;
+}
+
+.ref-header__pills {
+  gap: 8px;
+}
+
+.vote-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.vote-fieldset__legend {
+  margin-bottom: 6px;
+}
+
+.note-inline {
+  margin: 0;
+  font-size: 14px;
+}
+
+.foo-step__num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+
+.pill--endpoint {
+  font-size: 12px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.vote-confirm-box {
+  background: var(--bg-soft-blue);
+  border-color: #BFDBFE;
+  padding: 16px;
+}
+
+.vote-confirm-box__choice {
+  font-size: 18px;
+  color: var(--ink-primary);
+}
+
+.receipt-choice-box {
+  background: var(--bg-page);
+  padding: 14px 18px;
+  gap: 4px;
+}
+
+.receipt-choice-box__label {
+  font-size: 13px;
+}
+
+.receipt-choice-box__value {
+  font-size: 17px;
+}
+
+.receipt-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ok-fg);
+  min-height: 18px;
+}
+
+.kpi-box--compact {
+  padding: 12px 14px;
+}
+
+.kpi-box--compact .kpi-box__value {
+  font-size: 20px;
+}
+
+.modal__head-group {
+  gap: 12px;
+}
+
+.modal__head-copy {
+  gap: 2px;
+}
+
+.modal__subtitle {
+  font-size: 14px;
+}
+
+.receipt-meta-http {
+  font-size: 12px;
+}
+
+.recovery-actions {
+  padding-top: 6px;
+}
+
+.skeleton--heading {
+  width: 55%;
+  height: 36px;
+}
+
+.skeleton--card {
+  width: 100%;
+  height: 220px;
+  border-radius: var(--radius-card);
+}
+
 .location-pill {
   display: inline-flex;
   align-items: center;
