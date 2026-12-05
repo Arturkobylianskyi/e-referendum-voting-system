@@ -171,7 +171,7 @@ export default function VerifyPage() {
               refId: null,
               blockIndex: null,
               chainWarning: false,
-              title: `Referendum #${parsed.referendumId} z pliku nie istnieje na serwerze`,
+              title: 'Referendum z pliku nie istnieje na serwerze',
               detail:
                 'Wczytany plik potwierdzenia dotyczy referendum, którego nie znaleziono na aktualnej liście.',
             })
@@ -281,7 +281,7 @@ export default function VerifyPage() {
             Wróć do listy referendów
           </Link>
         </section>
-      ) : (
+      ) : !result?.checked ? (
         <form className="card card--lg" onSubmit={handleSubmit}>
           <div className="field">
             <label className="field__label" htmlFor="verify-ref">
@@ -299,7 +299,7 @@ export default function VerifyPage() {
             >
               {referendums.map((ref) => (
                 <option key={ref.id} value={String(ref.id)}>
-                  #{ref.id} · {ref.title} ({getStatusMeta(ref.status).label})
+                  {ref.title} ({getStatusMeta(ref.status).label})
                 </option>
               ))}
             </select>
@@ -361,7 +361,7 @@ export default function VerifyPage() {
             </label>
           </div>
         </form>
-      )}
+      ) : null}
 
       <div aria-live="polite" className="stack">
         {result ? (
@@ -382,7 +382,7 @@ export default function VerifyPage() {
                     className="btn btn--secondary btn--sm"
                     to={`/referendums/${result.refId}?tab=ledger&block=${result.blockIndex}`}
                   >
-                    Zobacz wpis #{result.blockIndex} w rejestrze głosów →
+                    Zobacz swój wpis w rejestrze głosów →
                   </Link>
                 </div>
               ) : null}

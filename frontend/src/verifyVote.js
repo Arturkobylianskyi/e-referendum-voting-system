@@ -11,6 +11,7 @@ export async function evaluateVerification({
 
   if (!normQuery) {
     return {
+      checked: false,
       kind: 'warn',
       refId,
       blockIndex: null,
@@ -23,6 +24,7 @@ export async function evaluateVerification({
 
   if (referendum.status === 'KEY_CEREMONY') {
     return {
+      checked: true,
       kind: 'info',
       refId,
       blockIndex: null,
@@ -39,13 +41,14 @@ export async function evaluateVerification({
 
   if (!matched) {
     return {
+      checked: true,
       kind: 'warn',
       refId,
       blockIndex: null,
       chainWarning: referendum.chainValid === false,
       title: 'Nie znaleziono kodu w tym referendum',
       detail:
-        'Sprawdź, czy kod został wpisany bez błędów i czy wybrano właściwe referendum z listy powyżej.',
+        'Sprawdź, czy kod został wpisany bez błędów i czy wybrano właściwe referendum.',
     }
   }
 
@@ -63,11 +66,12 @@ export async function evaluateVerification({
       )
       if (!commitMatches) {
         return {
+          checked: true,
           kind: 'err',
           refId,
           blockIndex: matched.index,
           chainWarning,
-          title: `Niespójny plik potwierdzenia dla wpisu #${matched.index}`,
+          title: 'Niespójny plik potwierdzenia',
           detail:
             'Kod potwierdzenia zgadza się z rejestrem, ale obliczony lokalnie skrót SHA-256(głos:salt) z pliku .json nie odpowiada temu zobowiązaniu.',
         }
@@ -75,11 +79,12 @@ export async function evaluateVerification({
     }
 
     return {
+      checked: true,
       kind: 'ok',
       refId,
       blockIndex: matched.index,
       chainWarning,
-      title: `Twoja karta znajduje się w rejestrze (wpis #${matched.index})`,
+      title: 'Twoja karta znajduje się w rejestrze',
       detail:
         'Referendum jest nadal otwarte — karta pozostaje zaszyfrowana ([SEALED]). Po zakończeniu głosowania i opublikowaniu wyników wczytaj plik potwierdzenia (.json), aby potwierdzić zgodność policzonej odpowiedzi.',
     }
@@ -94,11 +99,12 @@ export async function evaluateVerification({
       )
       if (!commitMatches) {
         return {
+          checked: true,
           kind: 'err',
           refId,
           blockIndex: matched.index,
           chainWarning,
-          title: `Niespójny plik potwierdzenia dla wpisu #${matched.index}`,
+          title: 'Niespójny plik potwierdzenia',
           detail:
             'Kod potwierdzenia zgadza się z rejestrem, ale obliczony lokalnie skrót SHA-256(głos:salt) z pliku .json nie odpowiada temu zobowiązaniu.',
         }
@@ -106,11 +112,12 @@ export async function evaluateVerification({
     }
 
     return {
+      checked: true,
       kind: 'info',
       refId,
       blockIndex: matched.index,
       chainWarning,
-      title: `Twoja karta znajduje się w rejestrze (wpis #${matched.index})`,
+      title: 'Twoja karta znajduje się w rejestrze',
       detail: `Głosowanie zostało zamknięte i trwa liczenie głosów przez komisję (${referendum.submittedShares} z ${referendum.tallyThreshold} wymaganych udziałów). Karta pozostaje zaszyfrowana ([SEALED]) do zakończenia odszyfrowywania.`,
     }
   }
@@ -131,53 +138,58 @@ export async function evaluateVerification({
 
     if (commitMatches && statusMatches && saltMatches) {
       return {
+        checked: true,
         kind: 'ok',
         refId,
         blockIndex: matched.index,
         chainWarning,
-        title: `Potwierdzono: Twój głos został prawidłowo policzony (wpis #${matched.index})`,
-        detail: `Lokalna weryfikacja pliku potwierdzenia (SHA-256) zakończyła się pomyślnie — zobowiązanie zgadza się z blokiem #${matched.index}, a karta została policzona jako „${matched.status}”.`,
+        title: 'Potwierdzono: Twój głos został prawidłowo policzony',
+        detail: `Lokalna weryfikacja pliku potwierdzenia (SHA-256) zakończyła się pomyślnie — zobowiązanie zgadza się z zapisem w rejestrze, a karta została policzona jako „${matched.status}”.`,
       }
     }
 
     if (commitMatches && isInvalidBlock) {
       return {
+        checked: true,
         kind: 'err',
         refId,
         blockIndex: matched.index,
         chainWarning,
-        title: `Karta z wpisu #${matched.index} została oznaczona jako nieważna`,
-        detail: `Zobowiązanie SHA-256 z pliku potwierdzenia zgadza się z blokiem #${matched.index}, jednak podczas liczenia karta otrzymała status ${matched.status}.`,
+        title: 'Twoja karta została oznaczona jako nieważna',
+        detail: `Zobowiązanie SHA-256 z pliku potwierdzenia zgadza się z zapisem w rejestrze, jednak podczas liczenia karta otrzymała status ${matched.status}.`,
       }
     }
 
     return {
+      checked: true,
       kind: 'err',
       refId,
       blockIndex: matched.index,
       chainWarning,
-      title: `Wykryto niezgodność dla wpisu #${matched.index}`,
+      title: 'Wykryto niezgodność z zapisem w rejestrze',
       detail: `Dane z pliku potwierdzenia nie zgadzają się z zapisem w rejestrze (${matched.status}). Upewnij się, że wczytujesz właściwy plik .json dla tego referendum.`,
     }
   }
 
   if (isInvalidBlock) {
     return {
+      checked: true,
       kind: 'warn',
       refId,
       blockIndex: matched.index,
       chainWarning,
-      title: `Twoja karta znajduje się w rejestrze (wpis #${matched.index}) — oznaczona jako nieważna`,
+      title: 'Twoja karta znajduje się w rejestrze — oznaczona jako nieważna',
       detail: `Zapisany status: ${matched.status}. Wczytaj plik potwierdzenia (.json), aby zweryfikować lokalnie skrót SHA-256.`,
     }
   }
 
   return {
+    checked: true,
     kind: 'ok',
     refId,
     blockIndex: matched.index,
     chainWarning,
-    title: `Twoja karta znajduje się w rejestrze (wpis #${matched.index})`,
+    title: 'Twoja karta znajduje się w rejestrze',
     detail: `Zapisana odpowiedź w rejestrze: „${matched.status}”. Aby dodatkowo potwierdzić w przeglądarce zgodność zobowiązania SHA-256(głos:salt), wczytaj pobrany wcześniej plik potwierdzenia (.json).`,
   }
 }

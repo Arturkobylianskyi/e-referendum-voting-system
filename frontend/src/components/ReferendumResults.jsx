@@ -101,16 +101,13 @@ export default function ReferendumResults({ referendum, isCommission }) {
           />
         </div>
 
-        <div className="row">
-          {isCommission ? (
+        {isCommission ? (
+          <div>
             <Link to="/commission" className="btn btn--primary">
               Przejdź do panelu komisji
             </Link>
-          ) : null}
-          <Link to={`/verify?id=${referendum.id}`} className="btn btn--secondary">
-            Sprawdź obecność karty w rejestrze
-          </Link>
-        </div>
+          </div>
+        ) : null}
       </div>
     )
   }

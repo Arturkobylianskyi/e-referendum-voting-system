@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
@@ -24,13 +24,18 @@ function NotFoundPage() {
   )
 }
 
+function VerifyRoute() {
+  const { key } = useLocation()
+  return <VerifyPage key={key} />
+}
+
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/referendums/:id" element={<ReferendumPage />} />
-        <Route path="/verify" element={<VerifyPage />} />
+        <Route path="/verify" element={<VerifyRoute />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/commission" element={<CommissionPage />} />
         <Route path="/about" element={<AboutPage />} />

@@ -32,22 +32,22 @@ const FOO_STEPS = [
   {
     no: 1,
     title: '1. Szyfrowanie karty w przeglądarce',
-    meta: 'Twój wybór jest lokalnie zabezpieczany (RSA-OAEP) i otrzymuje zobowiązanie SHA-256',
+    meta: 'Twój wybór jest lokalnie zabezpieczany i otrzymuje kod potwierdzenia',
   },
   {
     no: 2,
     title: '2. Przygotowanie anonimowego podpisu',
-    meta: 'Zobowiązanie przechodzi przez FDH (MGF1-SHA256) i zostaje zaślepione losowym czynnikiem b',
+    meta: 'Karta jest zaślepiana tak, aby komisja nie mogła poznać jej treści',
   },
   {
     no: 3,
     title: '3. Potwierdzenie prawa do głosowania',
-    meta: 'Serwer weryfikuje JWT, wydaje jednorazowy ślepy podpis, a przeglądarka zdejmuje zaślepienie',
+    meta: 'System sprawdza uprawnienia konta i wydaje jednorazowy ślepy podpis',
   },
   {
     no: 4,
     title: '4. Anonimowe wysłanie karty do urny',
-    meta: 'Odślepiona karta trafia do publicznego rejestru bez nagłówka Authorization',
+    meta: 'Podpisana karta trafia do publicznego rejestru bez danych Twojego konta',
   },
 ]
 
@@ -150,54 +150,6 @@ function CopyIcon() {
   )
 }
 
-function CryptoDetailsDisclosure({ referendumId, lastCrypto }) {
-  return (
-    <details className="disclosure">
-      <summary>Szczegóły techniczne (protokół ślepych podpisów FOO)</summary>
-      <div className="disclosure__body">
-        <p className="muted note-inline">
-          Przeglądarka generuje losową sól (<code className="mono">salt</code>),
-          oblicza zobowiązanie{' '}
-          <code className="mono">commitmentX = SHA-256(głos:salt)</code>,
-          szyfruje otwarcie kluczem <code className="mono">tallyPublicKey</code>{' '}
-          (RSA-OAEP SHA-256), nakłada Full-Domain Hash (
-          <code className="mono">MGF1-SHA256</code>) z czynnikiem zaślepiającym{' '}
-          <code className="mono">b</code> i rozdziela wysyłkę na dwa niezależne
-          żądania HTTP:
-        </p>
-        <div className="row ref-header__pills">
-          <span className="pill pill--open mono pill--endpoint">
-            1. POST /api/referendums/{referendumId}/authorize · z Authorization:
-            Bearer &lt;JWT&gt;
-          </span>
-          <span className="pill pill--ok mono pill--endpoint">
-            2. POST /api/referendums/{referendumId}/ballots · bez Authorization
-            (credentials: omit)
-          </span>
-        </div>
-
-        {lastCrypto.blindedMessage ? (
-          <div className="stack stack--sm">
-            <span className="field__label">
-              blindedMessage (wysłane w kroku 3)
-            </span>
-            <p className="code-box">{lastCrypto.blindedMessage}</p>
-          </div>
-        ) : null}
-
-        {lastCrypto.cleanSignature ? (
-          <div className="stack stack--sm">
-            <span className="field__label">
-              cleanSignature (odślepiony podpis wysłany anonimowo w kroku 4)
-            </span>
-            <p className="code-box">{lastCrypto.cleanSignature}</p>
-          </div>
-        ) : null}
-      </div>
-    </details>
-  )
-}
-
 export default function VotingSection({ referendum, onReferendumUpdated }) {
   const { user, isAuthenticated, hasRole, login, getValidAccessToken } = useAuth()
   const isVoter = hasRole('VOTER')
@@ -214,10 +166,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
     loadPendingBallot(referendum.id),
   )
   const [confirmDiscardPending, setConfirmDiscardPending] = useState(false)
-  const [lastCrypto, setLastCrypto] = useState({
-    blindedMessage: null,
-    cleanSignature: null,
-  })
   const [tabReceipt, setTabReceipt] = useState(null)
   const [copyStatus, setCopyStatus] = useState({ copied: false, message: '' })
 
@@ -334,7 +282,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
         onReferendumUpdated()
       } else {
         setVoteError(
-          `Karta została już podpisana w kroku 3 i zapisana w pamięci przeglądarki, ale anonimowa wysyłka nie powiodła się (${err instanceof Error ? err.message : 'błąd sieci'}). Użyj przycisku „Dokończ wysłanie karty” powyżej.`,
+          `Karta została już podpisana i zapisana w pamięci przeglądarki, ale anonimowa wysyłka nie powiodła się (${err instanceof Error ? err.message : 'błąd sieci'}). Użyj przycisku „Dokończ wysłanie karty” powyżej.`,
         )
       }
     }
@@ -360,7 +308,9 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
         !freshKeys.allowedAnswers.includes(vote)
       ) {
         setVotingStep(0)
-        setVoteError('Wybrana odpowiedź nie znajduje się na liście dozwolonych wariantów.')
+        setVoteError(
+          'Wybrana odpowiedź nie znajduje się na liście dozwolonych wariantów.',
+        )
         onReferendumUpdated()
         return
       }
@@ -386,7 +336,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
         modulusN,
       )
       const blindedMessage = blindedBigInt.toString(10)
-      setLastCrypto({ blindedMessage, cleanSignature: null })
 
       // Step 3: Authenticated POST /authorize + unblind + verify + persist pendingBallot
       setVotingStep(3)
@@ -394,7 +343,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
       if (!token) {
         setVotingStep(0)
         setVoteError(
-          'Twoja sesja wygasła. Zaloguj się ponownie przez Keycloak, aby oddać głos.',
+          'Twoja sesja wygasła. Zaloguj się ponownie, aby oddać głos.',
         )
         return
       }
@@ -422,7 +371,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
       }
 
       const cleanSignature = cleanSigBigInt.toString(10)
-      setLastCrypto({ blindedMessage, cleanSignature })
 
       const pending = {
         referendumId: referendum.id,
@@ -470,10 +418,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
     isSubmittingRef.current = true
     setVoteError(null)
     setConfirmDiscardPending(false)
-    setLastCrypto((prev) => ({
-      ...prev,
-      cleanSignature: pendingBallot.cleanSignature,
-    }))
     try {
       await submitSignedBallot(pendingBallot)
     } finally {
@@ -651,19 +595,14 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               )
             })}
           </ol>
-
-          <CryptoDetailsDisclosure
-            referendumId={referendum.id}
-            lastCrypto={lastCrypto}
-          />
         </div>
       ) : !isAuthenticated ? (
         <div className="card card--lg">
           <div className="stack stack--sm">
             <h2 className="section-title">Oddaj głos</h2>
             <p className="muted note-inline">
-              Zaloguj się kontem wyborcy przez Keycloak, aby oddać anonimowy
-              głos w tym referendum.
+              Zaloguj się kontem wyborcy, aby oddać anonimowy głos w tym
+              referendum.
             </p>
           </div>
           <div>
@@ -675,10 +614,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               Zaloguj się, aby zagłosować
             </button>
           </div>
-          <CryptoDetailsDisclosure
-            referendumId={referendum.id}
-            lastCrypto={lastCrypto}
-          />
         </div>
       ) : !isVoter ? (
         <div className="card card--lg">
@@ -743,10 +678,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               </button>
             ) : null}
           </div>
-          <CryptoDetailsDisclosure
-            referendumId={referendum.id}
-            lastCrypto={lastCrypto}
-          />
         </div>
       ) : (
         <div className="card card--lg">
@@ -762,7 +693,11 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               </legend>
               <div className="radio-list">
                 {(referendum.allowedAnswers || []).map((answer, idx) => (
-                  <label key={answer} className="radio-card" htmlFor={`opt-${idx}`}>
+                  <label
+                    key={answer}
+                    className="radio-card"
+                    htmlFor={`opt-${idx}`}
+                  >
                     <input
                       id={`opt-${idx}`}
                       type="radio"
@@ -791,11 +726,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               </button>
             </div>
           </form>
-
-          <CryptoDetailsDisclosure
-            referendumId={referendum.id}
-            lastCrypto={lastCrypto}
-          />
         </div>
       )}
 
@@ -813,14 +743,6 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
           </h1>
         </div>
         <div className="modal__body">
-          <p className="muted note-inline">
-            Wybrany wariant odpowiedzi w referendum:
-          </p>
-          <div className="card vote-confirm-box">
-            <strong className="vote-confirm-box__choice">
-              {selectedAnswer}
-            </strong>
-          </div>
           <div className="callout callout--warn">
             <WarnIcon />
             <div className="callout__body">
@@ -884,7 +806,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
         <div className="modal__body">
           <div className="card receipt-choice-box">
             <span className="subtle receipt-choice-box__label">
-              Twój wybór (widoczny wyłącznie lokalnie w tej przeglądarce)
+              Twój wybór
             </span>
             <strong className="receipt-choice-box__value">
               {tabReceipt?.vote ?? '—'}
@@ -917,59 +839,24 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
             </button>
           </div>
 
-          <p role="status" className="receipt-status">
-            {copyStatus.message}
+          {copyStatus.message ? (
+            <p role="status" className="receipt-status">
+              {copyStatus.message}
+            </p>
+          ) : null}
+
+          <p className="muted note-inline">
+            Zachowaj plik potwierdzenia (<code className="mono">.json</code>) i
+            nie udostępniaj go innym — pozwoli Ci zweryfikować swój głos w
+            zakładce{' '}
+            <Link
+              to={`/verify?id=${tabReceipt?.referendumId ?? referendum.id}`}
+              onClick={() => receiptDialogRef.current?.close()}
+            >
+              Sprawdź swój głos
+            </Link>
+            .
           </p>
-
-          <div className="callout callout--warn">
-            <WarnIcon />
-            <div className="callout__body">
-              <p className="callout__text">
-                <strong>Zachowaj plik potwierdzenia (.json)</strong> — pozwoli
-                Ci sprawdzić w zakładce{' '}
-                <Link
-                  to={`/verify?id=${tabReceipt?.referendumId ?? referendum.id}`}
-                  onClick={() => receiptDialogRef.current?.close()}
-                >
-                  Sprawdź swój głos
-                </Link>
-                , czy Twoja karta została prawidłowo policzona.{' '}
-                <strong>Nie udostępniaj go innym osobom</strong>, ponieważ
-                zawiera poufny klucz (<code className="mono">salt</code>)
-                pozwalający odczytać Twój wybór.
-              </p>
-            </div>
-          </div>
-
-          <details className="disclosure">
-            <summary>Szczegóły techniczne pokwitowania (dla audytu)</summary>
-            <div className="disclosure__body">
-              <div className="kpi-grid">
-                <div className="kpi-box kpi-box--compact">
-                  <span className="kpi-box__label">ID referendum</span>
-                  <span className="kpi-box__value">
-                    {tabReceipt?.referendumId ?? '—'}
-                  </span>
-                </div>
-                <div className="kpi-box kpi-box--compact">
-                  <span className="kpi-box__label">Indeks bloku</span>
-                  <span className="kpi-box__value">
-                    {tabReceipt !== null ? `#${tabReceipt.blockIndex}` : '—'}
-                  </span>
-                </div>
-              </div>
-              <div className="stack stack--sm">
-                <span className="field__label">
-                  salt (istnieje wyłącznie w pamięci tej karty przeglądarki)
-                </span>
-                <p className="code-box">{tabReceipt?.salt ?? '—'}</p>
-              </div>
-              <span className="subtle mono receipt-meta-http">
-                HTTP 201 Created · POST /api/referendums/
-                {tabReceipt?.referendumId ?? referendum.id}/ballots
-              </span>
-            </div>
-          </details>
         </div>
 
         <form method="dialog" className="modal__actions">

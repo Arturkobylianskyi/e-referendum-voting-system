@@ -810,6 +810,13 @@ button:disabled {
   color: var(--ink-primary);
 }
 
+.btn--voted,
+.btn--voted:disabled {
+  background: var(--neutral-bg);
+  border-color: var(--border-card);
+  color: var(--ink-subtle);
+}
+
 /* ===== Segmented Filter Bar ===== */
 .segmented {
   display: inline-flex;
@@ -1315,6 +1322,10 @@ dialog.modal[open] {
   font-weight: 700;
 }
 
+.modal__title--compact {
+  font-size: 20px;
+}
+
 .modal__body {
   padding: 18px 28px 24px;
   overflow-y: auto;
@@ -1590,11 +1601,6 @@ dialog.modal[open] {
   font-variant-numeric: tabular-nums;
 }
 
-.tab[aria-selected="true"] .tab__count {
-  background: var(--accent-soft-bg);
-  color: var(--accent-soft-fg);
-}
-
 /* Shared grid cell keeps hidden="until-found" panels from leaving gaps.
    content-visibility: hidden creates a stacking context and stretches in grid,
    so keep hidden panels collapsed & non-interactive and lift the active panel. */
@@ -1761,12 +1767,6 @@ dialog.modal[open] {
   color: var(--ink-subtle);
 }
 
-.pill--endpoint {
-  font-size: 12px;
-  white-space: normal;
-  word-break: break-word;
-}
-
 .vote-confirm-box {
   background: var(--bg-soft-blue);
   border-color: #BFDBFE;
@@ -1817,10 +1817,6 @@ dialog.modal[open] {
 
 .modal__subtitle {
   font-size: 14px;
-}
-
-.receipt-meta-http {
-  font-size: 12px;
 }
 
 .recovery-actions {
@@ -1980,19 +1976,6 @@ dialog.modal[open] {
   border-color: #B8C7F2;
 }
 
-.commission-share-grid {
-  display: grid;
-  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-
-@media (max-width: 640px) {
-  .commission-share-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .share-dropzone {
   display: flex;
   flex-direction: column;
@@ -2103,6 +2086,10 @@ dialog.modal[open] {
 
 .row--between {
   justify-content: space-between;
+}
+
+.row--end {
+  justify-content: flex-end;
 }
 
 .stack {

@@ -14,6 +14,13 @@ describe('vote receipt verification across all referendum statuses', () => {
       revealedSalt: null,
     }
 
+    const empty = await evaluateVerification({
+      referendum: { id: 1, status: 'OPEN', chainValid: true, blocks: [block0] },
+      commitmentInput: '   ',
+    })
+    assert.equal(empty.checked, false)
+    assert.equal(empty.kind, 'warn')
+
     const keyCeremony = await evaluateVerification({
       referendum: {
         id: 1,
@@ -25,6 +32,7 @@ describe('vote receipt verification across all referendum statuses', () => {
       },
       commitmentInput: commitmentHex,
     })
+    assert.equal(keyCeremony.checked, true)
     assert.equal(keyCeremony.kind, 'info')
     assert.equal(keyCeremony.blockIndex, null)
 
@@ -37,8 +45,11 @@ describe('vote receipt verification across all referendum statuses', () => {
       },
       commitmentInput: `0x00${commitmentHex.toUpperCase()}`,
     })
+    assert.equal(open.checked, true)
     assert.equal(open.kind, 'ok')
     assert.equal(open.blockIndex, 0)
+    assert.doesNotMatch(open.title, /#\d+/)
+    assert.doesNotMatch(open.detail, /#\d+/)
 
     const closed = await evaluateVerification({
       referendum: {
@@ -51,9 +62,12 @@ describe('vote receipt verification across all referendum statuses', () => {
       },
       commitmentInput: commitmentHex,
     })
+    assert.equal(closed.checked, true)
     assert.equal(closed.kind, 'info')
     assert.equal(closed.blockIndex, 0)
     assert.equal(closed.chainWarning, true)
+    assert.doesNotMatch(closed.title, /#\d+/)
+    assert.doesNotMatch(closed.detail, /#\d+/)
   })
 
   it('verifies local SHA-256(vote:salt) against block #0 in TALLIED state and flags mismatches', async () => {
@@ -81,8 +95,11 @@ describe('vote receipt verification across all referendum statuses', () => {
       receiptVote: vote,
       receiptSalt: salt,
     })
+    assert.equal(ok.checked, true)
     assert.equal(ok.kind, 'ok')
     assert.equal(ok.blockIndex, 0)
+    assert.doesNotMatch(ok.title, /#\d+/)
+    assert.doesNotMatch(ok.detail, /#\d+/)
 
     const wrongVote = await evaluateVerification({
       referendum: talliedRef,
@@ -90,8 +107,10 @@ describe('vote receipt verification across all referendum statuses', () => {
       receiptVote: 'Inna opcja',
       receiptSalt: salt,
     })
+    assert.equal(wrongVote.checked, true)
     assert.equal(wrongVote.kind, 'err')
     assert.equal(wrongVote.blockIndex, 0)
+    assert.doesNotMatch(wrongVote.title, /#\d+/)
 
     const invalidBlock = await evaluateVerification({
       referendum: {
@@ -109,8 +128,11 @@ describe('vote receipt verification across all referendum statuses', () => {
       receiptVote: vote,
       receiptSalt: salt,
     })
+    assert.equal(invalidBlock.checked, true)
     assert.equal(invalidBlock.kind, 'err')
     assert.equal(invalidBlock.blockIndex, 0)
+    assert.doesNotMatch(invalidBlock.title, /#\d+/)
+    assert.doesNotMatch(invalidBlock.detail, /#\d+/)
   })
 
   it('parses valid receipt JSON and rejects invalid files', () => {

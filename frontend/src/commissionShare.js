@@ -20,34 +20,6 @@ export function normalizeShareHex(rawValue) {
     .replace(/^0x/i, '')
 }
 
-export function validateShareSubmission({ shareIndex, shareValue }) {
-  const errors = { shareIndex: '', shareValue: '' }
-
-  const rawIdx = String(shareIndex ?? '').trim()
-  const parsedIdx = Number(rawIdx)
-  if (!rawIdx || !Number.isInteger(parsedIdx) || parsedIdx < 1) {
-    errors.shareIndex = 'Indeks udziału musi być liczbą całkowitą ≥ 1.'
-  }
-
-  const normalizedValue = normalizeShareHex(shareValue)
-  if (!normalizedValue) {
-    errors.shareValue = 'Podaj wartość udziału klucza (hex) lub wczytaj plik .json.'
-  } else if (normalizedValue.length > SHARE_VALUE_MAX_LENGTH) {
-    errors.shareValue = `Wartość udziału nie może przekraczać ${SHARE_VALUE_MAX_LENGTH} znaków.`
-  } else if (!HEX_PATTERN.test(normalizedValue)) {
-    errors.shareValue = 'Wartość udziału musi składać się wyłącznie ze znaków szesnastkowych (0–9, a–f).'
-  }
-
-  return {
-    valid: !errors.shareIndex && !errors.shareValue,
-    errors,
-    normalized: {
-      shareIndex: parsedIdx,
-      shareValue: normalizedValue,
-    },
-  }
-}
-
 export function parseShareFileJson(rawText, expectedReferendumId) {
   const data = JSON.parse(String(rawText || ''))
   if (!data || typeof data !== 'object' || Array.isArray(data)) {

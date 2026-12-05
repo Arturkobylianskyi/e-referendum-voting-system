@@ -11,7 +11,6 @@ import {
   buildSharePayload,
   classifyCommissionError,
   parseShareFileJson,
-  validateShareSubmission,
 } from '../commissionShare.js'
 import AccessDeniedCard from '../components/AccessDeniedCard.jsx'
 import { getStatusMeta } from '../statusMeta.js'
@@ -247,14 +246,8 @@ function SubmitShareCard({
   getValidAccessToken,
   onSubmitted,
 }) {
-  const [shareIndex, setShareIndex] = useState('')
-  const [shareValue, setShareValue] = useState('')
-  const [fileName, setFileName] = useState('')
+  const [loadedShare, setLoadedShare] = useState(null)
   const [mismatchWarning, setMismatchWarning] = useState('')
-  const [fieldErrors, setFieldErrors] = useState({
-    shareIndex: '',
-    shareValue: '',
-  })
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
@@ -271,10 +264,11 @@ function SubmitShareCard({
     reader.onload = () => {
       try {
         const parsed = parseShareFileJson(reader.result, referendum.id)
-        setShareIndex(String(parsed.shareIndex))
-        setShareValue(parsed.shareValue)
-        setFileName(file.name)
-        setFieldErrors({ shareIndex: '', shareValue: '' })
+        setLoadedShare({
+          shareIndex: parsed.shareIndex,
+          shareValue: parsed.shareValue,
+          fileName: file.name,
+        })
         setFeedback(null)
 
         if (parsed.referendumMismatch) {
@@ -285,7 +279,7 @@ function SubmitShareCard({
           setMismatchWarning('')
         }
       } catch (err) {
-        setFileName('')
+        setLoadedShare(null)
         setMismatchWarning('')
         setFeedback({
           kind: 'err',
@@ -298,6 +292,7 @@ function SubmitShareCard({
       }
     }
     reader.onerror = () => {
+      setLoadedShare(null)
       setFeedback({
         kind: 'err',
         title: 'Błąd odczytu pliku',
@@ -311,12 +306,14 @@ function SubmitShareCard({
     event.preventDefault()
     setFeedback(null)
 
-    const validation = validateShareSubmission({ shareIndex, shareValue })
-    if (!validation.valid) {
-      setFieldErrors(validation.errors)
+    if (!loadedShare) {
+      setFeedback({
+        kind: 'warn',
+        title: 'Wybierz plik udziału klucza',
+        text: 'Wczytaj plik .json pobrany podczas ceremonii kluczy, aby przekazać swój udział.',
+      })
       return
     }
-    setFieldErrors({ shareIndex: '', shareValue: '' })
     setSubmitting(true)
 
     try {
@@ -332,12 +329,13 @@ function SubmitShareCard({
 
       const response = await submitKeyShare(
         referendum.id,
-        validation.normalized,
+        {
+          shareIndex: loadedShare.shareIndex,
+          shareValue: loadedShare.shareValue,
+        },
         token,
       )
-      setShareIndex('')
-      setShareValue('')
-      setFileName('')
+      setLoadedShare(null)
       setMismatchWarning('')
 
       if (!response.tallied) {
@@ -464,12 +462,12 @@ function SubmitShareCard({
       <form className="stack" noValidate onSubmit={handleSubmit}>
         <label className="share-dropzone" htmlFor={`share-file-${referendum.id}`}>
           <span className="share-dropzone__title">
-            {fileName
-              ? `Wczytany plik: ${fileName}`
+            {loadedShare
+              ? `Wczytany plik: ${loadedShare.fileName}`
               : 'Wybierz plik udziału klucza (.json)'}
           </span>
           <span className="share-dropzone__hint">
-            Plik automatycznie uzupełni pola shareIndex oraz shareValue poniżej.
+            Wczytaj plik .json pobrany podczas ceremonii kluczy.
           </span>
           <input
             id={`share-file-${referendum.id}`}
@@ -480,98 +478,11 @@ function SubmitShareCard({
           />
         </label>
 
-        <div className="commission-share-grid">
-          <div className="field">
-            <label
-              className="field__label"
-              htmlFor={`share-index-${referendum.id}`}
-            >
-              Indeks udziału
-            </label>
-            <input
-              id={`share-index-${referendum.id}`}
-              type="number"
-              min={1}
-              step={1}
-              className="input input--mono"
-              placeholder="np. 1"
-              value={shareIndex}
-              aria-invalid={fieldErrors.shareIndex ? 'true' : 'false'}
-              aria-describedby={
-                fieldErrors.shareIndex
-                  ? `share-index-err-${referendum.id}`
-                  : undefined
-              }
-              onChange={(e) => {
-                setShareIndex(e.target.value)
-                if (fieldErrors.shareIndex) {
-                  setFieldErrors((prev) => ({ ...prev, shareIndex: '' }))
-                }
-              }}
-            />
-            <div
-              id={`share-index-err-${referendum.id}`}
-              className={`error-msg${fieldErrors.shareIndex ? ' error-msg--visible' : ''}`}
-            >
-              <span role="img" aria-label="Błąd">
-                !
-              </span>
-              <span>{fieldErrors.shareIndex}</span>
-            </div>
-          </div>
-
-          <div className="field">
-            <label
-              className="field__label"
-              htmlFor={`share-value-${referendum.id}`}
-            >
-              Wartość udziału (hex)
-            </label>
-            <input
-              id={`share-value-${referendum.id}`}
-              type="text"
-              className="input input--mono"
-              maxLength={82}
-              placeholder="Wklej wartość hex lub wczytaj plik .json…"
-              autoComplete="off"
-              spellCheck={false}
-              value={shareValue}
-              aria-invalid={fieldErrors.shareValue ? 'true' : 'false'}
-              aria-describedby={
-                fieldErrors.shareValue
-                  ? `share-value-err-${referendum.id}`
-                  : undefined
-              }
-              onChange={(e) => {
-                setShareValue(e.target.value)
-                if (fieldErrors.shareValue) {
-                  setFieldErrors((prev) => ({ ...prev, shareValue: '' }))
-                }
-              }}
-            />
-            <div
-              id={`share-value-err-${referendum.id}`}
-              className={`error-msg${fieldErrors.shareValue ? ' error-msg--visible' : ''}`}
-            >
-              <span role="img" aria-label="Błąd">
-                !
-              </span>
-              <span>{fieldErrors.shareValue}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="row row--between">
-          <Link
-            to={`/referendums/${referendum.id}`}
-            className="btn btn--secondary btn--sm"
-          >
-            Szczegóły referendum
-          </Link>
+        <div className="row row--end">
           <button
             type="submit"
             className="btn btn--primary"
-            disabled={submitting}
+            disabled={submitting || !loadedShare}
           >
             {submitting ? 'Przekazywanie…' : 'Przekaż udział do liczenia'}
           </button>

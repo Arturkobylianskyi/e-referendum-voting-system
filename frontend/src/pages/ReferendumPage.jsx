@@ -245,9 +245,6 @@ export default function ReferendumPage() {
   }
 
   const statusMeta = getStatusMeta(referendum.status)
-  const blockCount = Array.isArray(referendum.blocks)
-    ? referendum.blocks.length
-    : 0
   const mainTabLabel = referendum.status === 'OPEN' ? 'Głosowanie' : 'Wyniki'
 
   return (
@@ -278,11 +275,6 @@ export default function ReferendumPage() {
               Naruszenie integralności rejestru
             </span>
           )}
-
-          <span className="pill pill--neutral">
-            Próg odszyfrowania: {referendum.tallyThreshold} z{' '}
-            {referendum.tallySharesTotal}
-          </span>
         </div>
 
         <h1 className="page-title">{referendum.title}</h1>
@@ -331,7 +323,7 @@ export default function ReferendumPage() {
             onClick={() => selectTab('ledger')}
             onKeyDown={(e) => handleTabKeyDown(e, 'ledger')}
           >
-            Rejestr głosów <span className="tab__count">{blockCount}</span>
+            Rejestr głosów
           </button>
         </div>
 

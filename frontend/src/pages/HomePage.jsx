@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listReferendums } from '../api.js'
+import { getVoterAuthorizationStatus, listReferendums } from '../api.js'
 import { getStatusMeta } from '../statusMeta.js'
 import { useAuth } from '../useAuth.js'
 
@@ -10,6 +10,11 @@ const FILTER_OPTIONS = [
   { key: 'OPEN', label: 'Aktywne' },
   { key: 'FINISHED', label: 'Zakończone' },
 ]
+const STATUS_SORT_ORDER = {
+  OPEN: 0,
+  CLOSED: 1,
+  TALLIED: 2,
+}
 
 function PlusIcon() {
   return (
@@ -48,14 +53,6 @@ function ErrorIcon() {
 
 function getCardCta(referendum, isCommission) {
   switch (referendum.status) {
-    case 'KEY_CEREMONY':
-      return isCommission
-        ? { to: '/commission', label: 'Pobierz udział', variant: 'btn--primary' }
-        : {
-            to: `/referendums/${referendum.id}`,
-            label: 'Szczegóły',
-            variant: 'btn--secondary',
-          }
     case 'OPEN':
       return {
         to: `/referendums/${referendum.id}`,
@@ -90,11 +87,13 @@ function getCardCta(referendum, isCommission) {
 }
 
 export default function HomePage() {
-  const { hasRole } = useAuth()
+  const { isAuthenticated, hasRole, getValidAccessToken, user } = useAuth()
   const isAdmin = hasRole('ADMIN')
   const isCommission = hasRole('COMMISSION')
+  const isVoter = hasRole('VOTER')
 
   const [referendums, setReferendums] = useState([])
+  const [votedIds, setVotedIds] = useState(() => new Set())
   const [loadState, setLoadState] = useState({ status: 'loading', error: null })
   const [reloadCount, setReloadCount] = useState(0)
 
@@ -123,11 +122,59 @@ export default function HomePage() {
     return () => controller.abort()
   }, [reloadCount])
 
-  // Public list hides internal KEY_CEREMONY setup; ADMIN/COMMISSION manage it in their panels
-  const publicReferendums = useMemo(
-    () => referendums.filter((ref) => ref.status !== 'KEY_CEREMONY'),
-    [referendums],
-  )
+  // Public list hides internal KEY_CEREMONY setup and sorts OPEN referendums first
+  const publicReferendums = useMemo(() => {
+    return referendums
+      .filter((ref) => ref.status !== 'KEY_CEREMONY')
+      .sort((a, b) => {
+        const orderA = STATUS_SORT_ORDER[a.status] ?? 99
+        const orderB = STATUS_SORT_ORDER[b.status] ?? 99
+        if (orderA !== orderB) return orderA - orderB
+        return Number(a.id) - Number(b.id)
+      })
+  }, [referendums])
+
+  // Check which OPEN referendums the signed-in voter has already authorized
+  useEffect(() => {
+    if (!isAuthenticated || !isVoter) return undefined
+
+    const openRefs = publicReferendums.filter((ref) => ref.status === 'OPEN')
+    if (openRefs.length === 0) return undefined
+
+    const controller = new AbortController()
+    let active = true
+
+    getValidAccessToken()
+      .then(async (token) => {
+        if (!active || !token) return
+        const checks = await Promise.allSettled(
+          openRefs.map((ref) =>
+            getVoterAuthorizationStatus(ref.id, token, {
+              signal: controller.signal,
+            }).then((res) => ({ id: ref.id, authorized: Boolean(res?.authorized) })),
+          ),
+        )
+        if (!active || controller.signal.aborted) return
+
+        const nextVoted = new Set()
+        for (const check of checks) {
+          if (check.status === 'fulfilled' && check.value.authorized) {
+            nextVoted.add(check.value.id)
+          }
+        }
+        setVotedIds(nextVoted)
+      })
+      .catch(() => {
+        // Non-blocking: voting page still enforces authorization status
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [isAuthenticated, isVoter, user?.sub, publicReferendums, getValidAccessToken])
+
+  const effectiveVotedIds = isAuthenticated && isVoter ? votedIds : null
 
   const counts = useMemo(() => {
     let open = 0
@@ -262,7 +309,6 @@ export default function HomePage() {
                     <div className="skeleton skeleton--text" />
                     <div className="row">
                       <div className="skeleton skeleton--meta" />
-                      <div className="skeleton skeleton--meta" />
                     </div>
                   </div>
                   <div className="ref-card__footer">
@@ -355,6 +401,8 @@ export default function HomePage() {
                   const answerCount = Array.isArray(ref.allowedAnswers)
                     ? ref.allowedAnswers.length
                     : 0
+                  const hasAlreadyVoted =
+                    ref.status === 'OPEN' && Boolean(effectiveVotedIds?.has(ref.id))
 
                   return (
                     <article key={ref.id} className="card ref-card">
@@ -370,7 +418,6 @@ export default function HomePage() {
                               ) : null}
                               {statusMeta.label}
                             </span>
-                            <span className="mono ref-card__id">#{ref.id}</span>
                           </div>
 
                           <h2 className="card-title">
@@ -391,26 +438,31 @@ export default function HomePage() {
                               Warianty odpowiedzi:{' '}
                               <strong>{answerCount}</strong>
                             </span>
-                            <span className="tabular">
-                              Próg odszyfrowania:{' '}
-                              <strong>
-                                {ref.tallyThreshold} z {ref.tallySharesTotal}
-                              </strong>
-                            </span>
                           </div>
                         </div>
 
                         <footer className="ref-card__footer">
-                          <Link
-                            to={cta.to}
-                            className={`btn ${cta.variant}`}
-                          >
-                            {cta.label}
-                            <span className="visually-hidden">
-                              {' '}
-                              — {ref.title}
-                            </span>
-                          </Link>
+                          {hasAlreadyVoted ? (
+                            <button
+                              type="button"
+                              className="btn btn--voted"
+                              disabled
+                              aria-label={`Głosuj — ${ref.title} (już zagłosowano)`}
+                            >
+                              Głosuj
+                            </button>
+                          ) : (
+                            <Link
+                              to={cta.to}
+                              className={`btn ${cta.variant}`}
+                            >
+                              {cta.label}
+                              <span className="visually-hidden">
+                                {' '}
+                                — {ref.title}
+                              </span>
+                            </Link>
+                          )}
                         </footer>
                       </div>
                     </article>

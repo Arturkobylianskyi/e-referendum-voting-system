@@ -834,14 +834,11 @@ export default function AdminPage() {
         onClose={handleCloseDialogClose}
       >
         <div className="modal__header">
-          <h1 id="close-ref-title" className="modal__title">
-            Zamknąć głosowanie?
+          <h1 id="close-ref-title" className="modal__title modal__title--compact">
+            Zamierzasz zamknąć głosowanie w referendum:
           </h1>
         </div>
         <div className="modal__body">
-          <p className="muted note-inline">
-            Zamierzasz zamknąć głosowanie w referendum:
-          </p>
           <div className="card vote-confirm-box">
             <strong className="vote-confirm-box__choice">
               {closeTarget ? `#${closeTarget.id} · ${closeTarget.title}` : ''}

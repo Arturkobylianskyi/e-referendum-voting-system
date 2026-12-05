@@ -5,7 +5,6 @@ import {
   buildSharePayload,
   classifyCommissionError,
   parseShareFileJson,
-  validateShareSubmission,
 } from './commissionShare.js'
 
 describe('commission key share file and validation helpers', () => {
@@ -64,24 +63,12 @@ describe('commission key share file and validation helpers', () => {
     assert.throws(() =>
       parseShareFileJson(JSON.stringify({ shareIndex: 1, shareValue: 'xyz!' }), 5),
     )
-  })
-
-  it('validates manual share submission inputs matching SubmitKeyShareRequest', () => {
-    const ok = validateShareSubmission({ shareIndex: '2', shareValue: ' 0x1a2B3c ' })
-    assert.equal(ok.valid, true)
-    assert.deepEqual(ok.normalized, { shareIndex: 2, shareValue: '1a2B3c' })
-
-    const bad = validateShareSubmission({ shareIndex: '0', shareValue: 'not-hex' })
-    assert.equal(bad.valid, false)
-    assert.ok(bad.errors.shareIndex)
-    assert.ok(bad.errors.shareValue)
-
-    const tooLong = validateShareSubmission({
-      shareIndex: '1',
-      shareValue: 'a'.repeat(81),
-    })
-    assert.equal(tooLong.valid, false)
-    assert.ok(tooLong.errors.shareValue)
+    assert.throws(() =>
+      parseShareFileJson(
+        JSON.stringify({ shareIndex: 1, shareValue: 'a'.repeat(81) }),
+        5,
+      ),
+    )
   })
 
   it('classifies backend 403/409 commission responses accurately', () => {

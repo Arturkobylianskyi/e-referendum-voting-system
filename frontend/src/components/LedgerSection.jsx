@@ -56,9 +56,7 @@ export default function LedgerSection({ referendum, highlightedBlockIndex }) {
         >
           <table className="data-table">
             <caption id="ledger-caption">
-              Publiczny rejestr wpisów dla tego referendum ({blocks.length}{' '}
-              {blocks.length === 1 ? 'blok' : 'bloków'} — pełne hashe i podpisy
-              w kolumnie „Szczegóły techniczne”)
+              Publiczny rejestr wpisów dla tego referendum: {blocks.length}
             </caption>
             <thead>
               <tr>
