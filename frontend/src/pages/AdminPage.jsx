@@ -613,7 +613,7 @@ export default function AdminPage() {
                 const errId = `ans-err-${item.id}`
                 return (
                   <div key={item.id} className="stack answer-item">
-                    <div className="row answer-row">
+                    <div className="answer-row">
                       <input
                         ref={(el) => {
                           if (el) answerInputRefs.current.set(item.id, el)
@@ -622,7 +622,7 @@ export default function AdminPage() {
                         id={`ans-${item.id}`}
                         name={`answer-${idx}`}
                         type="text"
-                        className="input"
+                        className={`input${answers.length > ANSWER_MIN_COUNT ? ' answer-row__input--removable' : ''}`}
                         required
                         maxLength={ANSWER_MAX_CHARS}
                         placeholder={`Wariant odpowiedzi ${idx + 1}`}
@@ -646,15 +646,16 @@ export default function AdminPage() {
                           )
                         }}
                       />
-                      <button
-                        type="button"
-                        className="btn btn--secondary answer-remove-btn"
-                        aria-label={`Usuń wariant ${idx + 1}`}
-                        disabled={answers.length <= ANSWER_MIN_COUNT}
-                        onClick={() => handleRemoveAnswer(idx)}
-                      >
-                        <RemoveIcon />
-                      </button>
+                      {answers.length > ANSWER_MIN_COUNT ? (
+                        <button
+                          type="button"
+                          className="answer-remove-btn"
+                          aria-label={`Usuń wariant ${idx + 1}`}
+                          onClick={() => handleRemoveAnswer(idx)}
+                        >
+                          <RemoveIcon />
+                        </button>
+                      ) : null}
                     </div>
                     <div
                       id={errId}
@@ -774,7 +775,12 @@ export default function AdminPage() {
                     <tr key={ref.id}>
                       <th scope="row">
                         <div className="stack admin-table__title-cell">
-                          <span>{ref.title}</span>
+                          <Link
+                            to={`/referendums/${ref.id}`}
+                            className="ref-card__title-link"
+                          >
+                            {ref.title}
+                          </Link>
                           <span className="subtle mono admin-table__meta">
                             #{ref.id} · {ref.status}
                           </span>
@@ -797,24 +803,18 @@ export default function AdminPage() {
                         {ref.tallyThreshold} z {ref.tallySharesTotal}
                       </td>
                       <td data-label="Akcje">
-                        <div className="row admin-table__actions">
-                          <Link
-                            to={`/referendums/${ref.id}`}
-                            className="btn btn--secondary btn--sm"
+                        {ref.status === 'OPEN' ? (
+                          <button
+                            type="button"
+                            className="btn btn--danger-outline btn--sm"
+                            disabled={isClosing}
+                            onClick={() => openCloseModal(ref)}
                           >
-                            Otwórz
-                          </Link>
-                          {ref.status === 'OPEN' ? (
-                            <button
-                              type="button"
-                              className="btn btn--danger-outline btn--sm"
-                              disabled={isClosing}
-                              onClick={() => openCloseModal(ref)}
-                            >
-                              {isClosing ? 'Zamykanie…' : 'Zamknij głosowanie'}
-                            </button>
-                          ) : null}
-                        </div>
+                            {isClosing ? 'Zamykanie…' : 'Zamknij głosowanie'}
+                          </button>
+                        ) : (
+                          <span className="subtle">—</span>
+                        )}
                       </td>
                     </tr>
                   )

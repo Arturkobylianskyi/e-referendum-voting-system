@@ -542,4 +542,23 @@ class ReferendumControllerWebMvcTest {
                 .andExpect(jsonPath("$.blocks[2].status").value("[INVALID: corrupted payload format]"))
                 .andExpect(jsonPath("$.blocks[2].revealedSalt").value(nullValue()));
     }
+
+    @Test
+    void shouldReturnVoterAuthorizationStatusForVoterRoleOnly() throws Exception {
+        mockJwt("voter-token", "voter-sub-1", "VOTER");
+        mockJwt("admin-token", "admin-sub-1", "ADMIN");
+        when(admin.hasVoterAuthorized(1L, "voter-sub-1")).thenReturn(true);
+
+        mockMvc.perform(get("/api/referendums/1/authorization"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/referendums/1/authorization")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/referendums/1/authorization")
+                        .header("Authorization", "Bearer voter-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorized").value(true));
+    }
 }

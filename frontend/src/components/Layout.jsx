@@ -88,7 +88,6 @@ export default function Layout() {
       >
         <div className="academic-bar__inner">
           <p className="academic-bar__text">
-            <span className="academic-bar__dot" aria-hidden="true" />
             <span>
               <strong>Prototyp akademicki (praca dyplomowa)</strong> — nie jest
               oficjalnym państwowym serwisem głosowania online i nie gromadzi
@@ -273,9 +272,7 @@ export default function Layout() {
               © 2026 e-Referendum · Prototyp pracy dyplomowej (nie zbiera
               prawdziwych danych osobowych)
             </span>
-            <span className="mono">
-              Protokół FOO · OIDC + PKCE · Rejestr kryptograficzny
-            </span>
+            <span className="mono">Rejestr kryptograficzny</span>
           </div>
         </div>
       </footer>

@@ -4,6 +4,7 @@ import {
   ApiError,
   authorizeBallot,
   createReferendum,
+  getVoterAuthorizationStatus,
   listReferendums,
   submitBallot,
 } from './api.js'
@@ -64,6 +65,17 @@ describe('api client', () => {
     const res = await authorizeBallot(5, { blindedMessage: '111' }, 'jwt-abc')
     assert.deepEqual(res, { blindSignature: '999' })
     assert.equal(capturedAuth, 'Bearer jwt-abc')
+
+    globalThis.fetch = async (url, init) => {
+      capturedAuth = `${init.method} ${url} ${init.headers.Authorization}`
+      return new Response(JSON.stringify({ authorized: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    const authStatus = await getVoterAuthorizationStatus(5, 'jwt-abc')
+    assert.deepEqual(authStatus, { authorized: true })
+    assert.equal(capturedAuth, 'GET /api/referendums/5/authorization Bearer jwt-abc')
 
     await assert.rejects(
       () => createReferendum({ title: 'T', question: 'Q', allowedAnswers: ['A', 'B'] }, null),

@@ -60,4 +60,16 @@ public class ElectionAdmin {
         authRepository.save(new VoterAuthorization(referendum, voterId));
         return BlindSignatureMath.blindSign(blindedMsg, adminPrivateKey.getPrivateExponent(), modulusN);
     }
+
+    // Checks whether the voter has already been authorized for this referendum without revealing any ballot
+    @Transactional(readOnly = true)
+    public boolean hasVoterAuthorized(Long referendumId, String voterId) {
+        if (voterId == null || voterId.isBlank()) {
+            throw new SecurityException("Rejected: Voter ID cannot be blank");
+        }
+        if (!referendumRepository.existsById(referendumId)) {
+            throw new NoSuchElementException("Referendum not found: " + referendumId);
+        }
+        return authRepository.existsByReferendumIdAndVoterId(referendumId, voterId);
+    }
 }

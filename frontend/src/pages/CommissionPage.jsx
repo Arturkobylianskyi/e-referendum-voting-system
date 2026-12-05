@@ -802,7 +802,7 @@ export default function CommissionPage() {
 
         <div className="row ref-header__pills">
           <span className="pill pill--key-ceremony tabular">
-            Ceremonia kluczy: {grouped.keyCeremony.length}
+            Do pobrania: {grouped.keyCeremony.length}
           </span>
           <span className="pill pill--closed tabular">
             Do policzenia: {grouped.closed.length}
@@ -884,8 +884,9 @@ export default function CommissionPage() {
       ) : (
         <>
           <section aria-labelledby="ceremony-heading" className="stack">
-            <h2 id="ceremony-heading" className="section-title">
-              Ceremonia kluczy — do pobrania ({grouped.keyCeremony.length})
+            <h2 id="ceremony-heading" className="section-title section-heading--with-count">
+              Do pobrania{' '}
+              <span className="tab__count">{grouped.keyCeremony.length}</span>
             </h2>
 
             {grouped.keyCeremony.length === 0 ? (
@@ -985,8 +986,9 @@ export default function CommissionPage() {
           </section>
 
           <section aria-labelledby="tally-heading" className="stack">
-            <h2 id="tally-heading" className="section-title">
-              Liczenie głosów — do przekazania udziału ({grouped.closed.length})
+            <h2 id="tally-heading" className="section-title section-heading--with-count">
+              Do policzenia{' '}
+              <span className="tab__count">{grouped.closed.length}</span>
             </h2>
 
             {grouped.closed.length === 0 ? (
@@ -1012,8 +1014,9 @@ export default function CommissionPage() {
           </section>
 
           <section aria-labelledby="reference-heading" className="stack">
-            <h2 id="reference-heading" className="section-title">
-              Pozostałe referenda — podgląd ({grouped.reference.length})
+            <h2 id="reference-heading" className="section-title section-heading--with-count">
+              Pozostałe{' '}
+              <span className="tab__count">{grouped.reference.length}</span>
             </h2>
 
             {grouped.reference.length === 0 ? (

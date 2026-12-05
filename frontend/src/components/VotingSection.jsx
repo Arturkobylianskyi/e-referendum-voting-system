@@ -4,6 +4,7 @@ import {
   authorizeBallot,
   getReferendumDetails,
   getReferendumKeys,
+  getVoterAuthorizationStatus,
   submitBallot,
 } from '../api.js'
 import { getPrimaryRoleMeta } from '../auth.js'
@@ -205,6 +206,9 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
   const [selectedAnswer, setSelectedAnswer] = useState('')
   const [votingStep, setVotingStep] = useState(0) // 0 idle, 1..4 active
   const [alreadyVoted, setAlreadyVoted] = useState(false)
+  const [checkingAuthStatus, setCheckingAuthStatus] = useState(
+    () => isAuthenticated && isVoter,
+  )
   const [voteError, setVoteError] = useState(null)
   const [pendingBallot, setPendingBallot] = useState(() =>
     loadPendingBallot(referendum.id),
@@ -232,6 +236,37 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
       dialog.showModal()
     }
   }
+
+  useEffect(() => {
+    if (!isAuthenticated || !isVoter) return undefined
+
+    const controller = new AbortController()
+    let active = true
+
+    getValidAccessToken()
+      .then((token) => {
+        if (!active || !token) return null
+        return getVoterAuthorizationStatus(referendum.id, token, {
+          signal: controller.signal,
+        })
+      })
+      .then((res) => {
+        if (!active) return
+        if (res?.authorized) {
+          setAlreadyVoted(true)
+        }
+        setCheckingAuthStatus(false)
+      })
+      .catch(() => {
+        if (!active || controller.signal.aborted) return
+        setCheckingAuthStatus(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [isAuthenticated, isVoter, referendum.id, getValidAccessToken])
 
   useEffect(() => {
     const confirmDlg = confirmDialogRef.current
@@ -667,6 +702,16 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               </p>
             </div>
           </div>
+        </div>
+      ) : checkingAuthStatus ? (
+        <div
+          className="card card--lg"
+          aria-busy="true"
+          aria-label="Sprawdzanie uprawnień do głosowania"
+        >
+          <div className="skeleton skeleton--title" />
+          <div className="skeleton skeleton--text" />
+          <div className="skeleton skeleton--btn" />
         </div>
       ) : alreadyVoted ? (
         <div className="card card--lg">

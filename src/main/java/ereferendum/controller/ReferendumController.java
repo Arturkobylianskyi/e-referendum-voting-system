@@ -73,6 +73,15 @@ public class ReferendumController {
         return blockchain.claimKeyShare(id, memberId);
     }
 
+    // Voter: check whether the authenticated voter has already been authorized in this referendum
+    @GetMapping("/{id}/authorization")
+    @Operation(summary = "Check whether the authenticated voter already received a blind signature (VOTER)")
+    @SecurityRequirement(name = "bearerAuth")
+    public VoterAuthorizationStatusResponse getAuthorizationStatus(@PathVariable Long id, Principal principal) {
+        String voterId = (principal != null) ? principal.getName() : null;
+        return new VoterAuthorizationStatusResponse(admin.hasVoterAuthorized(id, voterId));
+    }
+
     // Voter: request an RSA blind signature on a blinded vote commitment
     @PostMapping("/{id}/authorize")
     @Operation(summary = "Request an RSA blind signature on a blinded vote commitment (VOTER)")

@@ -164,14 +164,6 @@ button:disabled {
   margin: 0;
 }
 
-.academic-bar__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #F59E0B;
-  flex: none;
-}
-
 .academic-bar__link {
   color: #FFFFFF;
   font-weight: 600;
@@ -1931,14 +1923,34 @@ dialog.modal[open] {
 }
 
 .answer-row {
-  gap: 8px;
-  flex-wrap: nowrap;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.answer-row__input--removable {
+  padding-right: 46px;
 }
 
 .answer-remove-btn {
-  width: 46px;
+  position: absolute;
+  right: 5px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  flex: none;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.answer-remove-btn:hover {
+  background: var(--neutral-bg);
+  color: var(--err-fg);
 }
 
 .admin-form-note {
@@ -1954,8 +1966,10 @@ dialog.modal[open] {
   gap: 2px;
 }
 
-.admin-table__actions {
-  gap: 8px;
+.section-heading--with-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .error-msg--visible {

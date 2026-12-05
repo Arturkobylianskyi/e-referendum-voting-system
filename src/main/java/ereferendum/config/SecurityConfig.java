@@ -42,6 +42,7 @@ public class SecurityConfig {
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/shares/claim").hasRole("COMMISSION");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/shares/submit").hasRole("COMMISSION");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/authorize").hasRole("VOTER");
+            auth.requestMatchers(HttpMethod.GET, "/api/referendums/*/authorization").hasRole("VOTER");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/ballots").permitAll();
             auth.requestMatchers(HttpMethod.GET, "/api/referendums", "/api/referendums/*", "/api/referendums/*/keys").permitAll();
             auth.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll();

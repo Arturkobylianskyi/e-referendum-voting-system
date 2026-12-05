@@ -105,6 +105,15 @@ export function claimKeyShare(id, accessToken) {
   })
 }
 
+// 6a. GET /api/referendums/{id}/authorization (ROLE_VOTER)
+export function getVoterAuthorizationStatus(id, accessToken, { signal } = {}) {
+  return request(`/${encodeId(id)}/authorization`, {
+    accessToken,
+    requireAuth: true,
+    signal,
+  })
+}
+
 // 6. POST /api/referendums/{id}/authorize (ROLE_VOTER)
 export function authorizeBallot(id, { blindedMessage }, accessToken) {
   return request(`/${encodeId(id)}/authorize`, {
