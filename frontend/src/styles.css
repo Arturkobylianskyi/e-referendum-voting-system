@@ -1931,6 +1931,63 @@ dialog.modal[open] {
   border-radius: var(--radius-card);
 }
 
+.result-row__label {
+  font-weight: 600;
+}
+
+.result-bar__fill--dynamic {
+  width: var(--bar-width, 0%);
+  background: var(--bar-color, var(--accent));
+}
+
+.code-box--pre {
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.ledger-commit {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ledger-intro {
+  margin: 0;
+  font-size: 15px;
+}
+
+.verify-container {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.verify-header {
+  gap: 10px;
+}
+
+.verify-ledger-action {
+  padding-top: 8px;
+}
+
+.verify-file-badge {
+  font-size: 13px;
+  color: var(--ink-subtle);
+}
+
+.share-progress-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--neutral-bg);
+  overflow: hidden;
+}
+
+.share-progress-bar__fill {
+  height: 100%;
+  border-radius: 5px;
+  width: var(--bar-width, 0%);
+  background: var(--accent);
+}
+
 .location-pill {
   display: inline-flex;
   align-items: center;

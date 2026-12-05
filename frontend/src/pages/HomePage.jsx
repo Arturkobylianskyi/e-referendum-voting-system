@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listReferendums } from '../api.js'
-import {
-  getStatusMeta,
-  REFERENDUM_STATUS_ORDER,
-} from '../statusMeta.js'
+import { getStatusMeta } from '../statusMeta.js'
 import { useAuth } from '../useAuth.js'
 
 const SKELETON_ITEMS = [1, 2, 3]
+const FILTER_OPTIONS = [
+  { key: 'ALL', label: 'Wszystkie' },
+  { key: 'OPEN', label: 'Aktywne' },
+  { key: 'FINISHED', label: 'Zakończone' },
+]
 
 function PlusIcon() {
   return (
@@ -121,25 +123,39 @@ export default function HomePage() {
     return () => controller.abort()
   }, [reloadCount])
 
+  // Public list hides internal KEY_CEREMONY setup; ADMIN/COMMISSION manage it in their panels
+  const publicReferendums = useMemo(
+    () => referendums.filter((ref) => ref.status !== 'KEY_CEREMONY'),
+    [referendums],
+  )
+
   const counts = useMemo(() => {
-    const map = { ALL: referendums.length }
-    for (const status of REFERENDUM_STATUS_ORDER) {
-      map[status] = 0
+    let open = 0
+    let finished = 0
+    for (const ref of publicReferendums) {
+      if (ref.status === 'OPEN') open += 1
+      else if (ref.status === 'CLOSED' || ref.status === 'TALLIED') finished += 1
     }
-    for (const ref of referendums) {
-      if (Object.hasOwn(map, ref.status)) {
-        map[ref.status] += 1
-      }
+    return {
+      ALL: publicReferendums.length,
+      OPEN: open,
+      FINISHED: finished,
     }
-    return map
-  }, [referendums])
+  }, [publicReferendums])
 
   const trimmedQuery = query.trim().toLowerCase()
   const hasActiveFilters = statusFilter !== 'ALL' || trimmedQuery.length > 0
 
   const filtered = useMemo(() => {
-    return referendums.filter((ref) => {
-      if (statusFilter !== 'ALL' && ref.status !== statusFilter) {
+    return publicReferendums.filter((ref) => {
+      if (statusFilter === 'OPEN' && ref.status !== 'OPEN') {
+        return false
+      }
+      if (
+        statusFilter === 'FINISHED' &&
+        ref.status !== 'CLOSED' &&
+        ref.status !== 'TALLIED'
+      ) {
         return false
       }
       if (trimmedQuery) {
@@ -148,7 +164,7 @@ export default function HomePage() {
       }
       return true
     })
-  }, [referendums, statusFilter, trimmedQuery])
+  }, [publicReferendums, statusFilter, trimmedQuery])
 
   function handleRetry() {
     setLoadState({ status: 'loading', error: null })
@@ -159,14 +175,6 @@ export default function HomePage() {
     setStatusFilter('ALL')
     setQuery('')
   }
-
-  const filterOptions = [
-    { key: 'ALL', label: 'Wszystkie' },
-    ...REFERENDUM_STATUS_ORDER.map((status) => ({
-      key: status,
-      label: getStatusMeta(status).label,
-    })),
-  ]
 
   return (
     <>
@@ -220,7 +228,7 @@ export default function HomePage() {
             role="group"
             aria-label="Filtr statusu referendów"
           >
-            {filterOptions.map((opt) => (
+            {FILTER_OPTIONS.map((opt) => (
               <button
                 key={opt.key}
                 type="button"
@@ -297,7 +305,7 @@ export default function HomePage() {
             <div className="row row--between">
               <span className="results-meta__text">
                 Wyświetlono <strong>{filtered.length}</strong> z{' '}
-                {referendums.length} referendów
+                {publicReferendums.length} referendów
               </span>
               {hasActiveFilters ? (
                 <button

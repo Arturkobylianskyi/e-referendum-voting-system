@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, getReferendumDetails } from '../api.js'
+import LedgerSection from '../components/LedgerSection.jsx'
+import ReferendumResults from '../components/ReferendumResults.jsx'
 import VotingSection from '../components/VotingSection.jsx'
 import { getStatusMeta } from '../statusMeta.js'
 import { useAuth } from '../useAuth.js'
@@ -51,69 +53,14 @@ function ErrorIcon() {
   )
 }
 
-function NonOpenSummary({ referendum, isCommission }) {
-  if (referendum.status === 'KEY_CEREMONY') {
-    return (
-      <div className="card card--lg">
-        <h2 className="section-title">Ceremonia kluczy w toku</h2>
-        <p className="muted note-inline">
-          Głosowanie zostanie otwarte automatycznie po pobraniu wszystkich
-          udziałów klucza przez komisję ({referendum.claimedShares} z{' '}
-          {referendum.tallySharesTotal}).
-        </p>
-        {isCommission ? (
-          <div>
-            <Link to="/commission" className="btn btn--primary">
-              Przejdź do panelu komisji
-            </Link>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-
-  if (referendum.status === 'CLOSED') {
-    return (
-      <div className="card card--lg">
-        <h2 className="section-title">
-          Głosowanie zamknięte — oczekiwanie na liczenie
-        </h2>
-        <p className="muted note-inline">
-          Urna jest zamknięta. Wyniki zostaną odszyfrowane po dostarczeniu
-          wymaganej liczby udziałów komisji ({referendum.submittedShares} z{' '}
-          {referendum.tallyThreshold}).
-        </p>
-        {isCommission ? (
-          <div>
-            <Link to="/commission" className="btn btn--primary">
-              Przejdź do panelu komisji
-            </Link>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-
-  return (
-    <div className="card card--lg">
-      <div className="row row--between">
-        <h2 className="section-title">Wyniki głosowania</h2>
-        <Link to={`/verify?id=${referendum.id}`} className="btn btn--secondary btn--sm">
-          Sprawdź swój głos →
-        </Link>
-      </div>
-      <p className="muted note-inline">
-        Głosowanie zostało zakończone i policzone (łączna liczba kart w
-        rejestrze: {referendum.blocks?.length ?? 0}). Szczegółowy wykres wyników
-        i panel audytu zostaną rozbudowane w kolejnym kroku.
-      </p>
-    </div>
-  )
+function parseBlockParam(value) {
+  if (value === null || !/^\d+$/.test(value)) return null
+  return Number(value)
 }
 
 export default function ReferendumPage() {
   const { id } = useParams()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, hasRole } = useAuth()
   const isCommission = hasRole('COMMISSION')
 
@@ -124,9 +71,9 @@ export default function ReferendumPage() {
     notFound: false,
   })
   const [reloadCount, setReloadCount] = useState(0)
-  const [activeTab, setActiveTab] = useState(() =>
-    searchParams.get('tab') === 'ledger' ? 'ledger' : 'main',
-  )
+
+  const activeTab = searchParams.get('tab') === 'ledger' ? 'ledger' : 'main'
+  const highlightedBlockIndex = parseBlockParam(searchParams.get('block'))
 
   const mainTabRef = useRef(null)
   const ledgerTabRef = useRef(null)
@@ -160,6 +107,33 @@ export default function ReferendumPage() {
     setReloadCount((n) => n + 1)
   }, [])
 
+  const selectTab = useCallback(
+    (tabKey, moveFocus = false) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (tabKey === 'ledger') {
+            next.set('tab', 'ledger')
+          } else {
+            next.delete('tab')
+            next.delete('block')
+          }
+          return next
+        },
+        { replace: true },
+      )
+      const targetRef = tabKey === 'ledger' ? ledgerTabRef : mainTabRef
+      if (targetRef.current) {
+        if (moveFocus) targetRef.current.focus()
+        targetRef.current.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+        })
+      }
+    },
+    [setSearchParams],
+  )
+
   // Sync hidden="until-found" on inactive tab panels for browser Find-in-Page support
   useEffect(() => {
     const panels = [
@@ -174,21 +148,29 @@ export default function ReferendumPage() {
       } else {
         el.setAttribute('hidden', 'until-found')
       }
-      const onBeforeMatch = () => setActiveTab(key)
+      const onBeforeMatch = () => selectTab(key, false)
       el.addEventListener('beforematch', onBeforeMatch)
       cleanups.push(() => el.removeEventListener('beforematch', onBeforeMatch))
     }
     return () => cleanups.forEach((fn) => fn())
-  }, [activeTab, loadState.status])
+  }, [activeTab, loadState.status, selectTab])
 
-  function selectTab(tabKey, moveFocus = false) {
-    setActiveTab(tabKey)
-    const targetRef = tabKey === 'ledger' ? ledgerTabRef : mainTabRef
-    if (targetRef.current) {
-      if (moveFocus) targetRef.current.focus()
-      targetRef.current.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  // Scroll highlighted ledger row into view when navigating via ?tab=ledger&block=N
+  useEffect(() => {
+    if (
+      activeTab !== 'ledger' ||
+      highlightedBlockIndex === null ||
+      loadState.status !== 'ready' ||
+      !referendum ||
+      String(referendum.id) !== String(id)
+    ) {
+      return
     }
-  }
+    const row = document.getElementById(`block-row-${highlightedBlockIndex}`)
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [activeTab, highlightedBlockIndex, loadState.status, referendum, id])
 
   function handleTabKeyDown(event, currentKey) {
     const keys = ['main', 'ledger']
@@ -323,11 +305,7 @@ export default function ReferendumPage() {
       ) : null}
 
       <div className="tabs">
-        <div
-          className="tablist"
-          role="tablist"
-          aria-label="Sekcje referendum"
-        >
+        <div className="tablist" role="tablist" aria-label="Sekcje referendum">
           <button
             ref={mainTabRef}
             type="button"
@@ -372,7 +350,7 @@ export default function ReferendumPage() {
                   onReferendumUpdated={triggerReload}
                 />
               ) : (
-                <NonOpenSummary
+                <ReferendumResults
                   referendum={referendum}
                   isCommission={isCommission}
                 />
@@ -387,23 +365,10 @@ export default function ReferendumPage() {
             hidden={activeTab !== 'ledger'}
           >
             <div className="tabpanel__inner">
-              <div className="card card--lg">
-                <div className="row row--between">
-                  <h2 className="section-title">Rejestr głosów</h2>
-                  <Link
-                    to={`/verify?id=${referendum.id}`}
-                    className="btn btn--secondary btn--sm"
-                  >
-                    Sprawdź swój głos →
-                  </Link>
-                </div>
-                <p className="muted note-inline">
-                  Liczba zapisanych bloków w łańcuchu:{' '}
-                  <strong>{blockCount}</strong> (indeksowane od{' '}
-                  <code className="mono">#0</code>). Pełna tabela bloków i
-                  klucze publiczne do audytu zostaną dodane w Kroku 6.
-                </p>
-              </div>
+              <LedgerSection
+                referendum={referendum}
+                highlightedBlockIndex={highlightedBlockIndex}
+              />
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import Layout from './components/Layout.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ReferendumPage from './pages/ReferendumPage.jsx'
+import VerifyPage from './pages/VerifyPage.jsx'
 
 function StubPage({ title, description, badge, badgeVariant = 'pill--neutral' }) {
   return (
@@ -44,15 +45,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/referendums/:id" element={<ReferendumPage />} />
-        <Route
-          path="/verify"
-          element={
-            <StubPage
-              title="Sprawdź swój głos"
-              description="Weryfikacja obecności głosu w publicznym rejestrze kryptograficznym."
-            />
-          }
-        />
+        <Route path="/verify" element={<VerifyPage />} />
         <Route
           path="/admin"
           element={

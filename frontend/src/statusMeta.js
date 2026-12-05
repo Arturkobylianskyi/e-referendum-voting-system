@@ -7,7 +7,7 @@ export const REFERENDUM_STATUS_ORDER = [
 
 export const REFERENDUM_STATUS_META = {
   KEY_CEREMONY: {
-    label: 'Ceremonia kluczy',
+    label: 'W przygotowaniu',
     badgeClass: 'pill--key-ceremony',
     showDot: false,
   },
@@ -17,12 +17,12 @@ export const REFERENDUM_STATUS_META = {
     showDot: true,
   },
   CLOSED: {
-    label: 'Zamknięte',
+    label: 'Liczenie głosów',
     badgeClass: 'pill--closed',
     showDot: false,
   },
   TALLIED: {
-    label: 'Policzone',
+    label: 'Wyniki opublikowane',
     badgeClass: 'pill--tallied',
     showDot: false,
   },
