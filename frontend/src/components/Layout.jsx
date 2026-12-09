@@ -221,8 +221,8 @@ export default function Layout() {
                 <span className="brand__badge">DEMO</span>
               </Link>
               <p className="site-footer__desc">
-                Prototyp akademicki systemu anonimowego głosowania z publiczną
-                weryfikacją rejestru głosów.
+                Prototyp systemu anonimowego głosowania z publiczną weryfikacją
+                rejestru głosów.
               </p>
             </div>
 
@@ -269,8 +269,8 @@ export default function Layout() {
 
           <div className="site-footer__bottom">
             <span>
-              © 2026 e-Referendum · Prototyp pracy dyplomowej (nie zbiera
-              prawdziwych danych osobowych)
+              © 2026 e-Referendum · praca dyplomowa (nie zbiera prawdziwych
+              danych osobowych)
             </span>
             <span className="mono">Rejestr kryptograficzny</span>
           </div>

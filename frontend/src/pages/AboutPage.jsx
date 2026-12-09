@@ -122,8 +122,7 @@ export default function AboutPage() {
     <>
       <header className="page-head">
         <div className="page-head__copy">
-          <span className="pill pill--neutral mono page-head__pill">DEMO</span>
-          <h1 className="page-title">O projekcie i nota akademicka</h1>
+          <h1 className="page-title">O projekcie</h1>
           <p className="page-subtitle">
             Dokumentacja architektury bezpieczeństwa, zastrzeżenie o charakterze
             badawczo-dydaktycznym oraz zestawienie ról i kont demonstracyjnych
@@ -134,13 +133,10 @@ export default function AboutPage() {
 
       <section
         className="callout callout--warn"
-        aria-labelledby="disclaimer-heading"
+        aria-label="Informacja o prototypie"
       >
         <WarnIcon />
         <div className="callout__body">
-          <h2 id="disclaimer-heading" className="callout__title">
-            Nota akademicka - prototyp pracy dyplomowej
-          </h2>
           <p className="callout__text">
             Aplikacja <strong>e-Referendum</strong> jest wyłącznie{' '}
             <strong>
