@@ -68,6 +68,25 @@ describe('vote receipt verification across all referendum statuses', () => {
     assert.equal(closed.chainWarning, true)
     assert.doesNotMatch(closed.title, /#\d+/)
     assert.doesNotMatch(closed.detail, /#\d+/)
+
+    for (const status of ['OPEN', 'CLOSED']) {
+      const tampered = await evaluateVerification({
+        referendum: {
+          id: 2,
+          status,
+          submittedShares: 1,
+          tallyThreshold: 2,
+          chainValid: true,
+          blocks: [block0],
+        },
+        commitmentInput: commitmentHex,
+        receiptVote: 'Inna opcja',
+        receiptSalt: salt,
+      })
+      assert.equal(tampered.checked, true)
+      assert.equal(tampered.kind, 'err')
+      assert.equal(tampered.blockIndex, 0)
+    }
   })
 
   it('verifies local SHA-256(vote:salt) against block #0 in TALLIED state and flags mismatches', async () => {

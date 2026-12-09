@@ -25,8 +25,10 @@ import {
   unblind,
   verifySignature,
 } from '../crypto.js'
+import { downloadJsonFile } from '../downloadJson.js'
 import { useAuth } from '../useAuth.js'
 import { useDialogLightDismiss } from '../useDialogLightDismiss.js'
+import { CloseIcon, DownloadIcon, ErrorIcon, WarnIcon } from './Icons.jsx'
 
 const FOO_STEPS = [
   {
@@ -51,40 +53,6 @@ const FOO_STEPS = [
   },
 ]
 
-function WarnIcon({ size = 20 }) {
-  return (
-    <svg
-      className="callout__icon"
-      width={size}
-      height={size}
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="10" cy="10" r="8.5" stroke="#9A3412" strokeWidth="1.8" />
-      <path d="M10 6v5" stroke="#9A3412" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="10" cy="14" r="1" fill="#9A3412" />
-    </svg>
-  )
-}
-
-function ErrorIcon() {
-  return (
-    <svg
-      className="callout__icon"
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="10" cy="10" r="8.5" stroke="#9F1D14" strokeWidth="1.8" />
-      <path d="M10 6v5" stroke="#9F1D14" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="10" cy="14" r="1" fill="#9F1D14" />
-    </svg>
-  )
-}
-
 function StepDoneIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 22 22" fill="none" aria-hidden="true">
@@ -108,20 +76,6 @@ function ReceiptCheckIcon() {
         d="M14.5 24.5l6.5 6.5 13-14"
         stroke="#0B5E57"
         strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function DownloadIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path
-        d="M9 3v8m0 0l-3.5-3.5M9 11l3.5-3.5M3 14.5h12"
-        stroke="currentColor"
-        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -159,19 +113,6 @@ function CopyCheckIcon() {
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M4 4l8 8M12 4l-8 8"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
       />
     </svg>
   )
@@ -484,17 +425,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
 
   function handleDownloadReceipt() {
     if (!tabReceipt) return
-    const blob = new Blob([JSON.stringify(tabReceipt, null, 2)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = buildReceiptFilename(tabReceipt)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadJsonFile(tabReceipt, buildReceiptFilename(tabReceipt))
   }
 
   async function handleCopyCommitment() {
@@ -572,7 +503,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
 
       {voteError ? (
         <div className="callout callout--err" role="alert">
-          <ErrorIcon />
+          <ErrorIcon size={20} />
           <div className="callout__body">
             <p className="callout__title">Błąd podczas głosowania</p>
             <p className="callout__text">{voteError}</p>
@@ -825,7 +756,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               className="modal__close-btn"
               aria-label="Zamknij potwierdzenie"
             >
-              <CloseIcon />
+              <CloseIcon size={18} />
             </button>
           </form>
         </div>

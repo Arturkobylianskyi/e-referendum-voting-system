@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getVoterAuthorizationStatus, listReferendums } from '../api.js'
+import { ErrorIcon } from '../components/Icons.jsx'
 import { getStatusMeta } from '../statusMeta.js'
 import { useAuth } from '../useAuth.js'
 
@@ -25,28 +26,6 @@ function PlusIcon() {
         strokeWidth="2"
         strokeLinecap="round"
       />
-    </svg>
-  )
-}
-
-function ErrorIcon() {
-  return (
-    <svg
-      className="callout__icon"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" stroke="#9F1D14" strokeWidth="2" />
-      <path
-        d="M12 7v6"
-        stroke="#9F1D14"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="12" cy="16.5" r="1.2" fill="#9F1D14" />
     </svg>
   )
 }

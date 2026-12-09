@@ -1,60 +1,55 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { WarnIcon } from '../components/Icons.jsx'
 
 const REALM_ACCOUNTS = [
   {
     username: 'admin',
     name: 'Election Admin',
-    roleCode: 'ADMIN',
     roleLabel: 'Administrator',
     badgeClass: 'pill--admin',
     scope:
-      'Tworzenie nowych referendów (KEY_CEREMONY) oraz zamykanie aktywnych głosowań (OPEN → CLOSED). Brak prawa głosu i brak dostępu do klucza liczenia.',
+      'Tworzenie nowych referendów oraz zamykanie aktywnych głosowań. Brak prawa głosu i brak dostępu do liczenia wyników.',
   },
   {
     username: 'commission1',
     name: 'Commission Member 1',
-    roleCode: 'COMMISSION',
     roleLabel: 'Komisja',
     badgeClass: 'pill--commission',
     scope:
-      'Jednorazowy odbiór udziału klucza podczas ceremonii (KEY_CEREMONY) oraz przekazanie udziału do progowego odszyfrowania wyników (CLOSED).',
+      'Pobranie swojej części klucza przed otwarciem głosowania oraz przekazanie jej po zamknięciu urny do policzenia wyników.',
   },
   {
     username: 'commission2',
     name: 'Commission Member 2',
-    roleCode: 'COMMISSION',
     roleLabel: 'Komisja',
     badgeClass: 'pill--commission',
     scope:
-      'Jednorazowy odbiór udziału klucza podczas ceremonii (KEY_CEREMONY) oraz przekazanie udziału do progowego odszyfrowania wyników (CLOSED).',
+      'Pobranie swojej części klucza przed otwarciem głosowania oraz przekazanie jej po zamknięciu urny do policzenia wyników.',
   },
   {
     username: 'commission3',
     name: 'Commission Member 3',
-    roleCode: 'COMMISSION',
     roleLabel: 'Komisja',
     badgeClass: 'pill--commission',
     scope:
-      'Jednorazowy odbiór udziału klucza podczas ceremonii (KEY_CEREMONY) oraz przekazanie udziału do progowego odszyfrowania wyników (CLOSED).',
+      'Pobranie swojej części klucza przed otwarciem głosowania oraz przekazanie jej po zamknięciu urny do policzenia wyników.',
   },
   {
     username: 'voter1',
     name: 'Jan Kowalski',
-    roleCode: 'VOTER',
     roleLabel: 'Wyborca',
     badgeClass: 'pill--ok',
     scope:
-      'Uzyskanie ślepego podpisu RSA (POST /authorize) i złożenie anonimowej, zaszyfrowanej karty w publicznym rejestrze (POST /ballots).',
+      'Oddanie jednego anonimowego głosu w każdym otwartym referendum oraz późniejsza weryfikacja własnego potwierdzenia.',
   },
   {
     username: 'voter2',
     name: 'Anna Nowak',
-    roleCode: 'VOTER',
     roleLabel: 'Wyborca',
     badgeClass: 'pill--ok',
     scope:
-      'Uzyskanie ślepego podpisu RSA (POST /authorize) i złożenie anonimowej, zaszyfrowanej karty w publicznym rejestrze (POST /ballots).',
+      'Oddanie jednego anonimowego głosu w każdym otwartym referendum oraz późniejsza weryfikacja własnego potwierdzenia.',
   },
 ]
 
@@ -64,47 +59,30 @@ const LIFECYCLE_STAGES = [
     label: 'W przygotowaniu',
     badgeClass: 'pill--key-ceremony',
     description:
-      'Administrator tworzy referendum. Serwer generuje klucze RSA, szyfruje klucz prywatny liczenia kluczem AES-256-GCM i dzieli go schematem Shamira (2 z 3). Każdy z 3 członków komisji odbiera swój udział jednorazowo - po pobraniu wszystkich udziałów głosowanie otwiera się automatycznie.',
+      'Administrator tworzy referendum. Klucz do późniejszego liczenia głosów jest dzielony na 3 części - każdy z członków komisji pobiera swoją, po czym głosowanie otwiera się automatycznie.',
   },
   {
     code: 'OPEN',
     label: 'Otwarte',
     badgeClass: 'pill--open',
     description:
-      'Na serwerze ani w bazie danych nie istnieje żaden jawny klucz odszyfrowujący. Wyborcy (VOTER) pobierają ślepe podpisy z /authorize i wysyłają anonimowe zaszyfrowane karty na /ballots.',
+      'Wyborcy mogą oddawać anonimowe, zaszyfrowane głosy. Na serwerze nie ma w tym czasie klucza, który pozwalałby je odczytać.',
   },
   {
     code: 'CLOSED',
     label: 'Liczenie głosów',
     badgeClass: 'pill--closed',
     description:
-      'Administrator zamyka głosowanie (POST /close). Urna zostaje zamrożona, klucz podpisujący administratora zostaje wykasowany, a karty pozostają zaszyfrowane ([SEALED]) do momentu przekazania udziałów komisji.',
+      'Administrator zamyka głosowanie. Urna zostaje zablokowana, a oddane karty czekają na odszyfrowanie przez komisję.',
   },
   {
     code: 'TALLIED',
     label: 'Wyniki opublikowane',
     badgeClass: 'pill--tallied',
     description:
-      'Po przekazaniu 2 z 3 zweryfikowanych udziałów komisji serwer odtwarza klucz w pamięci, odszyfrowuje karty, publikuje wyniki oraz klucz prywatny liczenia (revealedTallyPrivateKeyPem) do niezależnego audytu.',
+      'Gdy co najmniej 2 z 3 członków komisji przekaże swoje części klucza, system odszyfrowuje karty, zlicza głosy i publikuje oficjalne wyniki.',
   },
 ]
-
-function WarnIcon() {
-  return (
-    <svg
-      className="callout__icon"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" stroke="#9A3412" strokeWidth="2" />
-      <path d="M12 7v6" stroke="#9A3412" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12" cy="16.5" r="1.2" fill="#9A3412" />
-    </svg>
-  )
-}
 
 export default function AboutPage() {
   const { hash } = useLocation()
@@ -124,9 +102,8 @@ export default function AboutPage() {
         <div className="page-head__copy">
           <h1 className="page-title">O projekcie</h1>
           <p className="page-subtitle">
-            Dokumentacja architektury bezpieczeństwa, zastrzeżenie o charakterze
-            badawczo-dydaktycznym oraz zestawienie ról i kont demonstracyjnych
-            zdefiniowanych w Keycloak.
+            Jak działa system, w jaki sposób chroni tajność głosowania oraz
+            jakie role i konta testowe są dostępne w prototypie.
           </p>
         </div>
       </header>
@@ -135,13 +112,12 @@ export default function AboutPage() {
         className="callout callout--warn"
         aria-label="Informacja o prototypie"
       >
-        <WarnIcon />
+        <WarnIcon size={24} />
         <div className="callout__body">
           <p className="callout__text">
             Aplikacja <strong>e-Referendum</strong> jest wyłącznie{' '}
             <strong>
-              prototypem badawczo-dydaktycznym stworzonym na potrzeby pracy
-              dyplomowej
+              prototypem stworzonym na potrzeby pracy dyplomowej
             </strong>
             . Nie jest oficjalnym państwowym serwisem głosowania online, nie
             jest powiązana z usługami administracji publicznej i{' '}
@@ -161,71 +137,53 @@ export default function AboutPage() {
         <div className="about-arch-grid">
           <article className="card">
             <span className="pill pill--open page-head__pill">
-              1 · Tożsamość (OIDC + PKCE)
+              1 · Logowanie i role
             </span>
-            <h3 className="card-title">Zewnętrzny dostawca Keycloak</h3>
+            <h3 className="card-title">Zewnętrzny system logowania</h3>
             <p className="muted about-card__text">
-              Uwierzytelnianie oraz zarządzanie rolami (
-              <code className="mono">ADMIN</code>,{' '}
-              <code className="mono">COMMISSION</code>,{' '}
-              <code className="mono">VOTER</code>) jest delegowane do serwera{' '}
-              <strong>Keycloak</strong> (<code className="mono">localhost:8081</code>
-              ) w standardzie OIDC Authorization Code + PKCE (
-              <code className="mono">S256</code>). Kod frontendu nie zawiera
-              haseł ani formularza logowania.
+              Logowanie oraz podział ról (administrator, komisja, wyborca)
+              obsługuje zewnętrzny serwer <strong>Keycloak</strong>. Aplikacja
+              nie przechowuje haseł użytkowników, a każdy widzi wyłącznie
+              funkcje zgodne ze swoimi uprawnieniami.
             </p>
           </article>
 
           <article className="card">
             <span className="pill pill--ok page-head__pill">
-              2 · Tajność głosu (FOO)
+              2 · Tajność głosu
             </span>
-            <h3 className="card-title">Ślepe podpisy RSA Chauma</h3>
+            <h3 className="card-title">Anonimowa karta wyborcza</h3>
             <p className="muted about-card__text">
-              Przeglądarka generuje 32-bajtową sól (<code className="mono">salt</code>
-              ), liczy <code className="mono">SHA-256(głos:salt)</code>,
-              szyfruje otwarcie kluczem <code className="mono">tallyPublicKey</code>{' '}
-              (RSA-OAEP SHA-256), nakłada Full-Domain Hash (
-              <code className="mono">MGF1-SHA256</code>) i zaślepia zobowiązanie
-              czynnikiem <code className="mono">b</code>. Po podpisaniu w{' '}
-              <code className="mono">/authorize</code> podpis jest odślepiany i
-              wysyłany anonimowo na <code className="mono">/ballots</code>.
+              Twój wybór jest szyfrowany bezpośrednio w przeglądarce i
+              zatwierdzany tzw. ślepym podpisem. System potwierdza, że masz
+              prawo głosu, ale nie widzi, na co głosujesz, a karta trafia do
+              urny bez danych Twojego konta.
             </p>
           </article>
 
           <article className="card">
             <span className="pill pill--commission page-head__pill">
-              3 · Brak pojedynczego punktu zaufania
+              3 · Wspólna kontrola
             </span>
-            <h3 className="card-title">
-              Progowe odszyfrowanie (Shamir 2-z-3)
-            </h3>
+            <h3 className="card-title">Podzielony klucz do liczenia</h3>
             <p className="muted about-card__text">
-              Klucz prywatny liczenia każdego referendum jest owinięty
-              szyfrowaniem AES-256-GCM (AAD powiązane z odciskiem klucza
-              publicznego) i podzielony na 3 udziały Shamira (próg 2) nad ciałem
-              skończonym. Podczas głosowania (<code className="mono">OPEN</code>)
-              ani administrator, ani serwer nie posiada klucza pozwalającego
-              odczytać oddane karty.
+              Klucz potrzebny do odczytania głosów jest dzielony między 3
+              członków komisji, a do otwarcia wyników potrzeba co najmniej 2 z
+              nich. Podczas głosowania nikt - ani administrator, ani serwer -
+              nie może podejrzeć oddanych kart.
             </p>
           </article>
 
           <article className="card">
             <span className="pill pill--admin page-head__pill">
-              4 · Audyt i weryfikacja
+              4 · Przejrzystość
             </span>
-            <h3 className="card-title">
-              Rejestr bloków i pokwitowanie wyborcy
-            </h3>
+            <h3 className="card-title">Publiczny rejestr i potwierdzenie</h3>
             <p className="muted about-card__text">
-              Każda karta trafia do łańcucha bloków w PostgreSQL (indeksowanego
-              od <code className="mono">#0</code>) z ciągłą weryfikacją skrótów
-              (<code className="mono">chainValid</code>). Wyborca może lokalnie
-              sprawdzić skrót SHA-256 swojego pliku{' '}
-              <code className="mono">.json</code>, a po policzeniu serwer
-              publikuje <code className="mono">revealedTallyPrivateKeyPem</code>{' '}
-              do niezależnego audytu kart ważnych i{' '}
-              <code className="mono">[INVALID]</code>.
+              Wszystkie oddane karty zapisywane są w publicznym rejestrze z
+              automatyczną kontrolą spójności. Po głosowaniu otrzymujesz kod i
+              plik potwierdzenia, dzięki którym możesz sam sprawdzić, czy Twój
+              głos trafił do urny i został prawidłowo policzony.
             </p>
           </article>
         </div>
@@ -233,38 +191,34 @@ export default function AboutPage() {
 
       <section aria-labelledby="flow-heading" className="card card--lg">
         <h2 id="flow-heading" className="section-title">
-          Rozdzielenie tożsamości od głosu w dwóch żądaniach HTTP
+          Jak oddzielamy Twoją tożsamość od głosu
         </h2>
         <div className="about-flow-grid">
           <div className="card about-flow-card about-flow-card--auth">
-            <span className="pill pill--open mono page-head__pill">
-              Żądanie 1 · Z JWT
+            <span className="pill pill--open page-head__pill">
+              Krok 1 · Zalogowany
             </span>
-            <strong className="mono about-flow-card__endpoint">
-              POST /api/referendums/{'{id}'}/authorize
+            <strong className="about-flow-card__endpoint">
+              Potwierdzenie prawa głosu
             </strong>
             <p className="muted note-inline">
-              Zawiera <code className="mono">Authorization: Bearer &lt;JWT&gt;</code>.
-              Serwer weryfikuje rolę <code className="mono">ROLE_VOTER</code> i
-              pilnuje zasady jednego głosu na wyborcę, po czym podpisuje{' '}
-              <strong>zaślepiony</strong> komunikat - nie poznaje treści wyboru.
+              System sprawdza, czy możesz głosować i czy nie oddałeś już
+              wcześniej głosu, po czym podpisuje <strong>zakrytą</strong> kartę
+              - nie poznając Twojego wyboru.
             </p>
           </div>
 
           <div className="card about-flow-card about-flow-card--anon">
-            <span className="pill pill--ok mono page-head__pill">
-              Żądanie 2 · Bez JWT
+            <span className="pill pill--ok page-head__pill">
+              Krok 2 · Anonimowo
             </span>
-            <strong className="mono about-flow-card__endpoint">
-              POST /api/referendums/{'{id}'}/ballots
+            <strong className="about-flow-card__endpoint">
+              Wysłanie karty do urny
             </strong>
             <p className="muted note-inline">
-              Wysyłane całkowicie anonimowo{' '}
-              <strong>bez nagłówka Authorization</strong> i z{' '}
-              <code className="mono">credentials: &apos;omit&apos;</code>.
-              Przekazuje <code className="mono">commitmentX</code>, odślepiony
-              podpis <code className="mono">cleanSignature</code> oraz
-              zaszyfrowane <code className="mono">encryptedOpening</code>.
+              Przeglądarka wysyła podpisaną i zaszyfrowaną kartę osobno,{' '}
+              <strong>bez danych Twojego konta</strong>, dzięki czemu oddanego
+              głosu nie da się powiązać z wyborcą.
             </p>
           </div>
         </div>
@@ -272,7 +226,7 @@ export default function AboutPage() {
 
       <section aria-labelledby="lifecycle-heading" className="card card--lg">
         <h2 id="lifecycle-heading" className="section-title">
-          Cykl życia referendum (Shamir 2-z-3)
+          Etapy referendum
         </h2>
         <ol className="about-lifecycle-list">
           {LIFECYCLE_STAGES.map((stage) => (
@@ -281,9 +235,6 @@ export default function AboutPage() {
                 <span className={`pill ${stage.badgeClass}`}>
                   {stage.label}
                 </span>
-                <code className="mono subtle admin-table__meta">
-                  {stage.code}
-                </code>
               </div>
               <p className="muted note-inline">{stage.description}</p>
             </li>
@@ -298,14 +249,12 @@ export default function AboutPage() {
       >
         <div className="stack stack--sm">
           <h2 id="accounts-heading" className="section-title">
-            Konta testowe w realmie Keycloak
+            Konta testowe
           </h2>
           <p className="muted note-inline">
-            Poniżej zestawiono 6 kont skonfigurowanych w pliku{' '}
-            <code className="mono">ereferendum-realm.json</code> (realm{' '}
-            <code className="mono">ereferendum</code>). Hasła demonstracyjne
-            znajdują się wyłącznie w tym pliku konfiguracyjnym - logowanie
-            odbywa się bezpośrednio w Keycloak.
+            Poniżej znajduje się lista 6 kont demonstracyjnych dostępnych w
+            systemie logowania Keycloak. Hasła testowe zapisano wyłącznie w
+            lokalnej konfiguracji serwera logowania.
           </p>
         </div>
 
@@ -317,8 +266,7 @@ export default function AboutPage() {
         >
           <table className="data-table">
             <caption id="accounts-table-caption">
-              6 kont demonstracyjnych zdefiniowanych w ereferendum-realm.json
-              (ADMIN, COMMISSION, VOTER)
+              6 kont demonstracyjnych (Administrator, Komisja, Wyborca)
             </caption>
             <thead>
               <tr>
@@ -337,8 +285,7 @@ export default function AboutPage() {
                   <td data-label="Nazwa">{acc.name}</td>
                   <td data-label="Rola">
                     <span className={`pill ${acc.badgeClass}`}>
-                      {acc.roleLabel}{' '}
-                      <span className="mono">({acc.roleCode})</span>
+                      {acc.roleLabel}
                     </span>
                   </td>
                   <td data-label="Zakres uprawnień" className="muted">

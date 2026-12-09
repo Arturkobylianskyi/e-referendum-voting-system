@@ -14,70 +14,16 @@ import {
   parseShareFileJson,
 } from '../commissionShare.js'
 import AccessDeniedCard from '../components/AccessDeniedCard.jsx'
+import { DownloadIcon, ErrorIcon, WarnIcon } from '../components/Icons.jsx'
+import { downloadJsonFile } from '../downloadJson.js'
 import { getStatusMeta } from '../statusMeta.js'
 import { useAuth } from '../useAuth.js'
 
-function WarnIcon() {
-  return (
-    <svg
-      className="callout__icon"
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="10" cy="10" r="8.5" stroke="#9A3412" strokeWidth="1.8" />
-      <path d="M10 6v5" stroke="#9A3412" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="10" cy="14" r="1" fill="#9A3412" />
-    </svg>
-  )
-}
-
-function ErrorIcon() {
-  return (
-    <svg
-      className="callout__icon"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" stroke="#9F1D14" strokeWidth="2" />
-      <path d="M12 7v6" stroke="#9F1D14" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12" cy="16.5" r="1.2" fill="#9F1D14" />
-    </svg>
-  )
-}
-
-function DownloadIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path
-        d="M9 3v8m0 0l-3.5-3.5M9 11l3.5-3.5M3 14.5h12"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 function downloadShareFile(claim) {
-  const payload = buildSharePayload(claim)
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: 'application/json',
-  })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = buildShareFilename(claim.referendumId, claim.shareIndex)
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadJsonFile(
+    buildSharePayload(claim),
+    buildShareFilename(claim.referendumId, claim.shareIndex),
+  )
 }
 
 function SubmitShareCard({

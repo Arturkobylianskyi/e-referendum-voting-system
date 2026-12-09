@@ -57,7 +57,7 @@ export async function evaluateVerification({
     receiptVote && receiptVote.trim() && receiptSalt && receiptSalt.trim(),
   )
 
-  if (referendum.status === 'OPEN') {
+  if (referendum.status === 'OPEN' || referendum.status === 'CLOSED') {
     if (hasFullReceipt) {
       const commitMatches = await verifyReceiptCommitment(
         receiptVote,
@@ -78,36 +78,16 @@ export async function evaluateVerification({
       }
     }
 
-    return {
-      checked: true,
-      kind: 'ok',
-      refId,
-      blockIndex: matched.index,
-      chainWarning,
-      title: 'Twoja karta znajduje się w rejestrze',
-      detail:
-        'Referendum jest nadal otwarte - karta pozostaje zaszyfrowana ([SEALED]). Po zakończeniu głosowania i opublikowaniu wyników wczytaj plik potwierdzenia (.json), aby potwierdzić zgodność policzonej odpowiedzi.',
-    }
-  }
-
-  if (referendum.status === 'CLOSED') {
-    if (hasFullReceipt) {
-      const commitMatches = await verifyReceiptCommitment(
-        receiptVote,
-        receiptSalt,
-        matched.commitmentHex,
-      )
-      if (!commitMatches) {
-        return {
-          checked: true,
-          kind: 'err',
-          refId,
-          blockIndex: matched.index,
-          chainWarning,
-          title: 'Niespójny plik potwierdzenia',
-          detail:
-            'Kod potwierdzenia zgadza się z rejestrem, ale obliczony lokalnie skrót SHA-256(głos:salt) z pliku .json nie odpowiada temu zobowiązaniu.',
-        }
+    if (referendum.status === 'OPEN') {
+      return {
+        checked: true,
+        kind: 'ok',
+        refId,
+        blockIndex: matched.index,
+        chainWarning,
+        title: 'Twoja karta znajduje się w rejestrze',
+        detail:
+          'Referendum jest nadal otwarte - karta pozostaje zaszyfrowana ([SEALED]). Po zakończeniu głosowania i opublikowaniu wyników wczytaj plik potwierdzenia (.json), aby potwierdzić zgodność policzonej odpowiedzi.',
       }
     }
 
