@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 function shortHex(hex, head = 14, tail = 8) {
-  if (!hex) return '—'
+  if (!hex) return '-'
   const str = String(hex)
   if (str.length <= head + tail + 2) return str
   return `${str.slice(0, head)}…${str.slice(-tail)}`
@@ -130,7 +130,7 @@ export default function LedgerSection({ referendum, highlightedBlockIndex }) {
                             <strong>revealedSalt:</strong>
                             <div className="mono break-all">
                               {block.revealedSalt ||
-                                '— (ukryta do odszyfrowania wyników)'}
+                                '- (ukryta do odszyfrowania wyników)'}
                             </div>
                           </div>
                         </div>

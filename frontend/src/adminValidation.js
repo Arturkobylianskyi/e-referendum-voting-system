@@ -61,7 +61,7 @@ export function validateCreateReferendum({ title, question, answers }) {
       errors.answers[idx] = `Wariant przekracza limit ${ANSWER_MAX_UTF8_BYTES} bajtów UTF-8.`
     } else if ((normalizedCounts.get(trimmed.toLowerCase()) || 0) > 1) {
       errors.answers[idx] =
-        'Warianty odpowiedzi muszą być unikalne — zmień lub usuń duplikat.'
+        'Warianty odpowiedzi muszą być unikalne - zmień lub usuń duplikat.'
     }
   })
 

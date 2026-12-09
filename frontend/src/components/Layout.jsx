@@ -89,7 +89,7 @@ export default function Layout() {
         <div className="academic-bar__inner">
           <p className="academic-bar__text">
             <span>
-              <strong>Prototyp akademicki (praca dyplomowa)</strong> — nie jest
+              <strong>Prototyp akademicki (praca dyplomowa)</strong> - nie jest
               oficjalnym państwowym serwisem głosowania online i nie gromadzi
               prawdziwych danych osobowych.
             </span>
@@ -155,7 +155,7 @@ export default function Layout() {
                   <span className="user-login">{user.username}</span>
                   <span className="visually-hidden">
                     {' '}
-                    — menu konta ({roleMeta.label})
+                    - menu konta ({roleMeta.label})
                   </span>
                   <ChevronDownIcon className="user-menu__chevron" />
                 </button>

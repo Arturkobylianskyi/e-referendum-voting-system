@@ -64,7 +64,7 @@ const LIFECYCLE_STAGES = [
     label: 'W przygotowaniu',
     badgeClass: 'pill--key-ceremony',
     description:
-      'Administrator tworzy referendum. Serwer generuje klucze RSA, szyfruje klucz prywatny liczenia kluczem AES-256-GCM i dzieli go schematem Shamira (2 z 3). Każdy z 3 członków komisji odbiera swój udział jednorazowo — po pobraniu wszystkich udziałów głosowanie otwiera się automatycznie.',
+      'Administrator tworzy referendum. Serwer generuje klucze RSA, szyfruje klucz prywatny liczenia kluczem AES-256-GCM i dzieli go schematem Shamira (2 z 3). Każdy z 3 członków komisji odbiera swój udział jednorazowo - po pobraniu wszystkich udziałów głosowanie otwiera się automatycznie.',
   },
   {
     code: 'OPEN',
@@ -139,7 +139,7 @@ export default function AboutPage() {
         <WarnIcon />
         <div className="callout__body">
           <h2 id="disclaimer-heading" className="callout__title">
-            Nota akademicka — prototyp pracy dyplomowej
+            Nota akademicka - prototyp pracy dyplomowej
           </h2>
           <p className="callout__text">
             Aplikacja <strong>e-Referendum</strong> jest wyłącznie{' '}
@@ -251,7 +251,7 @@ export default function AboutPage() {
               Zawiera <code className="mono">Authorization: Bearer &lt;JWT&gt;</code>.
               Serwer weryfikuje rolę <code className="mono">ROLE_VOTER</code> i
               pilnuje zasady jednego głosu na wyborcę, po czym podpisuje{' '}
-              <strong>zaślepiony</strong> komunikat — nie poznaje treści wyboru.
+              <strong>zaślepiony</strong> komunikat - nie poznaje treści wyboru.
             </p>
           </div>
 
@@ -308,7 +308,7 @@ export default function AboutPage() {
             Poniżej zestawiono 6 kont skonfigurowanych w pliku{' '}
             <code className="mono">ereferendum-realm.json</code> (realm{' '}
             <code className="mono">ereferendum</code>). Hasła demonstracyjne
-            znajdują się wyłącznie w tym pliku konfiguracyjnym — logowanie
+            znajdują się wyłącznie w tym pliku konfiguracyjnym - logowanie
             odbywa się bezpośrednio w Keycloak.
           </p>
         </div>

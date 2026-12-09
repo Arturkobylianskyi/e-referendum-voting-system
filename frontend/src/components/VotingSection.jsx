@@ -164,6 +164,19 @@ function CopyCheckIcon() {
   )
 }
 
+function CloseIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M4 4l8 8M12 4l-8 8"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export default function VotingSection({ referendum, onReferendumUpdated }) {
   const { user, isAuthenticated, hasRole, login, getValidAccessToken } = useAuth()
   const isVoter = hasRole('VOTER')
@@ -670,7 +683,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               <p className="callout__title">Twój głos został już oddany</p>
               <p className="callout__text">
                 W tym referendum można zagłosować tylko raz. Twój głos został
-                zapisany anonimowo — możesz zweryfikować swoje potwierdzenie na
+                zapisany anonimowo - możesz zweryfikować swoje potwierdzenie na
                 stronie „Sprawdź swój głos”.
               </p>
             </div>
@@ -809,10 +822,10 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
             <button
               type="submit"
               value="close"
-              className="btn btn--ghost btn--sm"
+              className="modal__close-btn"
               aria-label="Zamknij potwierdzenie"
             >
-              Zamknij
+              <CloseIcon />
             </button>
           </form>
         </div>
@@ -823,14 +836,14 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
               Twój wybór
             </span>
             <strong className="receipt-choice-box__value">
-              {tabReceipt?.vote ?? '—'}
+              {tabReceipt?.vote ?? '-'}
             </strong>
           </div>
 
           <div className="stack stack--sm">
             <span className="field__label">Kod potwierdzenia</span>
             <div className="code-box code-box--dashed code-box--with-copy">
-              <span>{tabReceipt?.commitmentHex ?? '—'}</span>
+              <span>{tabReceipt?.commitmentHex ?? '-'}</span>
               <button
                 type="button"
                 className={`code-copy-btn${copyStatus.copied ? ' code-copy-btn--copied' : ''}`}
@@ -866,7 +879,7 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
 
           <p className="muted note-inline">
             Zachowaj plik potwierdzenia (<code className="mono">.json</code>) i
-            nie udostępniaj go innym — pozwoli Ci zweryfikować swój głos w
+            nie udostępniaj go innym - pozwoli Ci zweryfikować swój głos w
             zakładce{' '}
             <Link
               to={`/verify?id=${tabReceipt?.referendumId ?? referendum.id}`}

@@ -1359,6 +1359,26 @@ dialog.modal[open] {
   font-size: 20px;
 }
 
+.modal__close-btn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.modal__close-btn:hover {
+  background: var(--bg-page);
+  color: var(--ink-primary);
+}
+
 .modal__body {
   padding: 18px 28px 24px;
   overflow-y: auto;

@@ -79,7 +79,7 @@ export default function ReferendumResults({ referendum, isCommission }) {
 
         <p className="muted note-inline">
           Głosowanie zostało zakończone (oddano {sealedCount}{' '}
-          {formatVotesLabel(sealedCount)}). Trwa liczenie głosów przez komisję —
+          {formatVotesLabel(sealedCount)}). Trwa liczenie głosów przez komisję -
           wyniki pojawią się tutaj po jego zakończeniu.
         </p>
 

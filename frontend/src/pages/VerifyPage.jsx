@@ -309,7 +309,7 @@ export default function VerifyPage() {
 
           <div className="field">
             <label className="field__label" htmlFor="verify-code">
-              Kod potwierdzenia (commitmentHex)
+              Kod potwierdzenia
             </label>
             <input
               id="verify-code"

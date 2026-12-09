@@ -86,7 +86,7 @@ export async function evaluateVerification({
       chainWarning,
       title: 'Twoja karta znajduje się w rejestrze',
       detail:
-        'Referendum jest nadal otwarte — karta pozostaje zaszyfrowana ([SEALED]). Po zakończeniu głosowania i opublikowaniu wyników wczytaj plik potwierdzenia (.json), aby potwierdzić zgodność policzonej odpowiedzi.',
+        'Referendum jest nadal otwarte - karta pozostaje zaszyfrowana ([SEALED]). Po zakończeniu głosowania i opublikowaniu wyników wczytaj plik potwierdzenia (.json), aby potwierdzić zgodność policzonej odpowiedzi.',
     }
   }
 
@@ -144,7 +144,7 @@ export async function evaluateVerification({
         blockIndex: matched.index,
         chainWarning,
         title: 'Potwierdzono: Twój głos został prawidłowo policzony',
-        detail: `Lokalna weryfikacja pliku potwierdzenia (SHA-256) zakończyła się pomyślnie — zobowiązanie zgadza się z zapisem w rejestrze, a karta została policzona jako „${matched.status}”.`,
+        detail: `Lokalna weryfikacja pliku potwierdzenia (SHA-256) zakończyła się pomyślnie - zobowiązanie zgadza się z zapisem w rejestrze, a karta została policzona jako „${matched.status}”.`,
       }
     }
 
@@ -178,7 +178,7 @@ export async function evaluateVerification({
       refId,
       blockIndex: matched.index,
       chainWarning,
-      title: 'Twoja karta znajduje się w rejestrze — oznaczona jako nieważna',
+      title: 'Twoja karta znajduje się w rejestrze - oznaczona jako nieważna',
       detail: `Zapisany status: ${matched.status}. Wczytaj plik potwierdzenia (.json), aby zweryfikować lokalnie skrót SHA-256.`,
     }
   }

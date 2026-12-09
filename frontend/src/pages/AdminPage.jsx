@@ -400,7 +400,7 @@ export default function AdminPage() {
       setBanner({
         kind: 'ok',
         title: `Zamknięto głosowanie w referendum #${closed.id}`,
-        text: `Referendum „${closed.title}” przeszło w stan CLOSED (Liczenie głosów). Urna jest zamrożona — wyniki zostaną odszyfrowane po dostarczeniu ${closed.tallyThreshold} z ${closed.tallySharesTotal} udziałów klucza przez komisję.`,
+        text: `Referendum „${closed.title}” przeszło w stan CLOSED (Liczenie głosów). Urna jest zamrożona - wyniki zostaną odszyfrowane po dostarczeniu ${closed.tallyThreshold} z ${closed.tallySharesTotal} udziałów klucza przez komisję.`,
         refId: closed.id,
       })
       setReloadCount((n) => n + 1)
@@ -508,7 +508,7 @@ export default function AdminPage() {
               className="input"
               required
               maxLength={TITLE_MAX_CHARS}
-              placeholder="np. Budżet obywatelski 2027 – wybór projektu"
+              placeholder="np. Budżet obywatelski 2027 - wybór projektu"
               value={title}
               aria-invalid={titleError ? 'true' : 'false'}
               aria-describedby={titleError ? 'title-error' : undefined}
@@ -747,7 +747,7 @@ export default function AdminPage() {
           >
             <table className="data-table">
               <caption id="admin-table-caption">
-                Zarządzanie referendami ({referendums.length}) — zamykanie
+                Zarządzanie referendami ({referendums.length}) - zamykanie
                 głosowania dostępne wyłącznie dla statusu OPEN
               </caption>
               <thead>
@@ -806,7 +806,7 @@ export default function AdminPage() {
                             {isClosing ? 'Zamykanie…' : 'Zamknij głosowanie'}
                           </button>
                         ) : (
-                          <span className="subtle">—</span>
+                          <span className="subtle">-</span>
                         )}
                       </td>
                     </tr>

@@ -133,7 +133,7 @@ export function authorizeBallot(id, { blindedMessage }, accessToken) {
   })
 }
 
-// 7. POST /api/referendums/{id}/ballots (Public / strictly anonymous — never sends Authorization or cookies)
+// 7. POST /api/referendums/{id}/ballots (Public / strictly anonymous - never sends Authorization or cookies)
 export function submitBallot(id, { commitmentX, cleanSignature, encryptedOpening }) {
   return request(`/${encodeId(id)}/ballots`, {
     method: 'POST',

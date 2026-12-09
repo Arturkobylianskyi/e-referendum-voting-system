@@ -506,6 +506,7 @@ export default function CommissionPage() {
       }
 
       const claim = await claimKeyShare(referendum.id, token)
+      downloadShareFile(claim)
       setClaimedByRefId((prev) => ({
         ...prev,
         [claim.referendumId]: { claim, title: referendum.title },
@@ -648,16 +649,17 @@ export default function CommissionPage() {
                 Głosowanie dla „{entry.title}” zostało otwarte
               </p>
               <p className="callout__text">
-                Zapisz swój plik udziału teraz — serwer usunął już jego kopię.
+                Plik udziału został pobrany - zachowaj go w bezpiecznym miejscu
+                (serwer usunął już jego kopię).
               </p>
               <div className="verify-ledger-action">
                 <button
                   type="button"
-                  className="btn btn--primary btn--sm"
+                  className="btn btn--secondary btn--sm"
                   onClick={() => downloadShareFile(entry.claim)}
                 >
                   <DownloadIcon />
-                  Pobierz plik udziału
+                  Pobierz ponownie
                 </button>
               </div>
             </div>
@@ -776,7 +778,20 @@ export default function CommissionPage() {
                             <p className="callout__text">{fb.text}</p>
                           </div>
                         </div>
-                      ) : !claimedEntry && prog?.memberClaimed ? (
+                      ) : claimedEntry ? (
+                        <div className="callout callout--ok" role="status">
+                          <div className="callout__body">
+                            <p className="callout__title">
+                              Plik udziału został pobrany
+                            </p>
+                            <p className="callout__text">
+                              Zachowaj plik w bezpiecznym miejscu (serwer usunął
+                              już jego kopię). Oczekiwanie na pozostałych
+                              członków komisji ({claimed} z {total}).
+                            </p>
+                          </div>
+                        </div>
+                      ) : prog?.memberClaimed ? (
                         <div className="callout callout--ok" role="status">
                           <div className="callout__body">
                             <p className="callout__title">
@@ -791,20 +806,16 @@ export default function CommissionPage() {
                       ) : null}
 
                       {claimedEntry ? (
-                        <div className="row row--between">
-                          <span className="subtle admin-form-note">
-                            Zapisz plik teraz — serwer usunął już kopię tego
-                            udziału.
-                          </span>
+                        <div className="row row--end">
                           <button
                             type="button"
-                            className="btn btn--primary"
+                            className="btn btn--secondary btn--sm"
                             onClick={() =>
                               downloadShareFile(claimedEntry.claim)
                             }
                           >
                             <DownloadIcon />
-                            Pobierz plik udziału
+                            Pobierz ponownie
                           </button>
                         </div>
                       ) : !prog?.memberClaimed ? (
@@ -819,9 +830,10 @@ export default function CommissionPage() {
                             disabled={!prog || claimingId === ref.id}
                             onClick={() => handleClaimShare(ref)}
                           >
+                            <DownloadIcon />
                             {claimingId === ref.id
-                              ? 'Pobieranie udziału…'
-                              : 'Pobierz swój udział klucza'}
+                              ? 'Pobieranie…'
+                              : 'Pobierz plik udziału'}
                           </button>
                         </div>
                       ) : null}
@@ -902,8 +914,8 @@ export default function CommissionPage() {
                           </h3>
                           <p className="muted ref-card__question">
                             {ref.status === 'OPEN'
-                              ? 'Głosowanie w toku — brak zadań komisji do zamknięcia urny.'
-                              : 'Głosy zostały odszyfrowane i policzone — zadania komisji zakończone.'}
+                              ? 'Głosowanie w toku - brak zadań komisji do zamknięcia urny.'
+                              : 'Głosy zostały odszyfrowane i policzone - zadania komisji zakończone.'}
                           </p>
                         </div>
                         <footer className="ref-card__footer">

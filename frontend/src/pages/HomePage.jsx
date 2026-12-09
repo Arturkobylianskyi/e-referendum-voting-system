@@ -451,7 +451,7 @@ export default function HomePage() {
                               type="button"
                               className="btn btn--voted"
                               disabled
-                              aria-label={`Głosuj — ${ref.title} (już zagłosowano)`}
+                              aria-label={`Głosuj - ${ref.title} (już zagłosowano)`}
                             >
                               Głosuj
                             </button>
@@ -463,7 +463,7 @@ export default function HomePage() {
                               {cta.label}
                               <span className="visually-hidden">
                                 {' '}
-                                — {ref.title}
+                                - {ref.title}
                               </span>
                             </Link>
                           )}
