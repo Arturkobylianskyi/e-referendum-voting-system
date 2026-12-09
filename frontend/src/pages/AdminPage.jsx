@@ -249,7 +249,6 @@ export default function AdminPage() {
   }
 
   function handleRemoveAnswer(index) {
-    if (answers.length <= ANSWER_MIN_COUNT) return
     const removed = answers[index]
     setAnswers((prev) => prev.filter((_, i) => i !== index))
     setTouched((prev) => {
@@ -494,14 +493,14 @@ export default function AdminPage() {
             <div className="field__head">
               <label className="field__label" htmlFor="ref-title">
                 Tytuł referendum
+                <span className="field__required" aria-hidden="true">
+                  *
+                </span>
               </label>
               <span className="field__counter">
                 {title.length} / {TITLE_MAX_CHARS}
               </span>
             </div>
-            <p className="field__hint" id="title-hint">
-              Pole wymagane, maksymalnie {TITLE_MAX_CHARS} znaków.
-            </p>
             <input
               ref={titleInputRef}
               id="ref-title"
@@ -513,9 +512,7 @@ export default function AdminPage() {
               placeholder="np. Budżet obywatelski 2027 – wybór projektu"
               value={title}
               aria-invalid={titleError ? 'true' : 'false'}
-              aria-describedby={
-                titleError ? 'title-hint title-error' : 'title-hint'
-              }
+              aria-describedby={titleError ? 'title-error' : undefined}
               onChange={handleTitleChange}
               onBlur={() => {
                 setTouched((prev) => ({ ...prev, title: true }))
@@ -540,14 +537,14 @@ export default function AdminPage() {
             <div className="field__head">
               <label className="field__label" htmlFor="ref-question">
                 Pytanie referendalne
+                <span className="field__required" aria-hidden="true">
+                  *
+                </span>
               </label>
               <span className="field__counter">
                 {question.length} / {QUESTION_MAX_CHARS}
               </span>
             </div>
-            <p className="field__hint" id="question-hint">
-              Pole wymagane, maksymalnie {QUESTION_MAX_CHARS} znaków.
-            </p>
             <textarea
               ref={questionInputRef}
               id="ref-question"
@@ -559,9 +556,7 @@ export default function AdminPage() {
               placeholder="np. Który projekt powinien zostać zrealizowany w pierwszej kolejności?"
               value={question}
               aria-invalid={questionError ? 'true' : 'false'}
-              aria-describedby={
-                questionError ? 'question-hint question-error' : 'question-hint'
-              }
+              aria-describedby={questionError ? 'question-error' : undefined}
               onChange={handleQuestionChange}
               onBlur={() => {
                 setTouched((prev) => ({ ...prev, question: true }))
@@ -586,13 +581,14 @@ export default function AdminPage() {
             <div className="field__head">
               <legend className="field__label">
                 Warianty odpowiedzi ({answers.length} / {ANSWER_MAX_COUNT})
+                <span className="field__required" aria-hidden="true">
+                  *
+                </span>
               </legend>
             </div>
             <p className="field__hint" id="answers-hint">
-              Wymagane od {ANSWER_MIN_COUNT} do {ANSWER_MAX_COUNT} unikalnych
-              wariantów (maks. {ANSWER_MAX_CHARS} znaków i 120 bajtów UTF-8
-              każdy). Znak dwukropka (<code className="mono">:</code>) jest
-              zabroniony.
+              Od {ANSWER_MIN_COUNT} do {ANSWER_MAX_COUNT} unikalnych wariantów
+              (bez znaku dwukropka <code className="mono">:</code>).
             </p>
 
             {answersGeneralError ? (
@@ -611,6 +607,7 @@ export default function AdminPage() {
               {answers.map((item, idx) => {
                 const errText = answerErrors[idx]
                 const errId = `ans-err-${item.id}`
+                const placeholder = `Wariant odpowiedzi ${idx + 1}`
                 return (
                   <div key={item.id} className="stack answer-item">
                     <div className="answer-row">
@@ -622,11 +619,12 @@ export default function AdminPage() {
                         id={`ans-${item.id}`}
                         name={`answer-${idx}`}
                         type="text"
-                        className={`input${answers.length > ANSWER_MIN_COUNT ? ' answer-row__input--removable' : ''}`}
+                        size={Math.max(8, (item.value || placeholder).length)}
+                        className="input answer-row__input"
                         required
                         maxLength={ANSWER_MAX_CHARS}
-                        placeholder={`Wariant odpowiedzi ${idx + 1}`}
-                        aria-label={`Wariant odpowiedzi ${idx + 1}`}
+                        placeholder={placeholder}
+                        aria-label={placeholder}
                         aria-invalid={errText ? 'true' : 'false'}
                         aria-describedby={
                           errText ? `answers-hint ${errId}` : 'answers-hint'
@@ -641,21 +639,19 @@ export default function AdminPage() {
                             answers: { ...prev.answers, [item.id]: true },
                           }))
                           announceFieldError(
-                            `Wariant odpowiedzi ${idx + 1}`,
+                            placeholder,
                             clientValidation.errors.answers[idx],
                           )
                         }}
                       />
-                      {answers.length > ANSWER_MIN_COUNT ? (
-                        <button
-                          type="button"
-                          className="answer-remove-btn"
-                          aria-label={`Usuń wariant ${idx + 1}`}
-                          onClick={() => handleRemoveAnswer(idx)}
-                        >
-                          <RemoveIcon />
-                        </button>
-                      ) : null}
+                      <button
+                        type="button"
+                        className="answer-remove-btn"
+                        aria-label={`Usuń wariant ${idx + 1}`}
+                        onClick={() => handleRemoveAnswer(idx)}
+                      >
+                        <RemoveIcon />
+                      </button>
                     </div>
                     <div
                       id={errId}
