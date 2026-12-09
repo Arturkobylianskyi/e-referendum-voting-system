@@ -225,12 +225,14 @@ export default function VerifyPage() {
     <div className="stack stack--lg verify-container">
       <header className="stack verify-header">
         <h1 className="page-title">Sprawdź swój głos</h1>
-        <p className="page-subtitle">
-          Wpisz kod potwierdzenia albo wczytaj plik{' '}
-          <code className="mono">.json</code> pobrany po głosowaniu, aby
-          sprawdzić, czy Twoja karta znajduje się w publicznym rejestrze i
-          została prawidłowo policzona.
-        </p>
+        {!result?.checked ? (
+          <p className="page-subtitle">
+            Wpisz kod potwierdzenia albo wczytaj plik{' '}
+            <code className="mono">.json</code> pobrany po głosowaniu, aby
+            sprawdzić, czy Twoja karta znajduje się w publicznym rejestrze i
+            została prawidłowo policzona.
+          </p>
+        ) : null}
       </header>
 
       {listState.status === 'loading' ? (
