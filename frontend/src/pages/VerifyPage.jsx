@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getReferendumDetails, listReferendums } from '../api.js'
 import { getStatusMeta } from '../statusMeta.js'
@@ -47,6 +47,7 @@ export default function VerifyPage() {
   })
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState(null)
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -142,8 +143,8 @@ export default function VerifyPage() {
   }
 
   function handleFileChange(event) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+    const input = event.target
+    const file = input.files?.[0]
     if (!file) return
 
     const reader = new FileReader()
@@ -217,6 +218,7 @@ export default function VerifyPage() {
       })
     }
     reader.readAsText(file)
+    input.value = ''
   }
 
   return (
@@ -349,16 +351,22 @@ export default function VerifyPage() {
             >
               {checking ? 'Sprawdzanie…' : 'Sprawdź w rejestrze'}
             </button>
-            <label className="btn btn--secondary btn--lg" htmlFor="verify-file">
+            <button
+              type="button"
+              className="btn btn--secondary btn--lg"
+              disabled={checking}
+              onClick={() => fileInputRef.current?.click()}
+            >
               Wczytaj plik potwierdzenia (.json)
-              <input
-                id="verify-file"
-                type="file"
-                accept=".json,application/json"
-                className="visually-hidden"
-                onChange={handleFileChange}
-              />
-            </label>
+            </button>
+            <input
+              ref={fileInputRef}
+              id="verify-file"
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={handleFileChange}
+            />
           </div>
         </form>
       ) : null}

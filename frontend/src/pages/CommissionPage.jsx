@@ -249,6 +249,7 @@ function SubmitShareCard({
   const [loadedShare, setLoadedShare] = useState(null)
   const [mismatchWarning, setMismatchWarning] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [shareSubmitted, setShareSubmitted] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
   const submittedCount = progress?.submittedShares ?? 0
@@ -337,6 +338,7 @@ function SubmitShareCard({
       )
       setLoadedShare(null)
       setMismatchWarning('')
+      setShareSubmitted(true)
 
       if (!response.tallied) {
         setFeedback({
@@ -349,6 +351,9 @@ function SubmitShareCard({
     } catch (err) {
       const kind = classifyCommissionError(err)
       if (kind === 'already_submitted') {
+        setLoadedShare(null)
+        setMismatchWarning('')
+        setShareSubmitted(true)
         setFeedback({
           kind: 'info',
           title: 'Twój udział został już przekazany',
@@ -367,6 +372,9 @@ function SubmitShareCard({
           text: 'Indeks lub wartość udziału nie zgadzają się z zapisanym skrótem SHA-256. Sprawdź, czy wczytano właściwy plik .json.',
         })
       } else if (kind === 'wrong_state') {
+        setLoadedShare(null)
+        setMismatchWarning('')
+        setShareSubmitted(true)
         setFeedback({
           kind: 'info',
           title: 'Liczenie zostało już zakończone',
@@ -459,35 +467,37 @@ function SubmitShareCard({
         </div>
       ) : null}
 
-      <form className="stack" noValidate onSubmit={handleSubmit}>
-        <label className="share-dropzone" htmlFor={`share-file-${referendum.id}`}>
-          <span className="share-dropzone__title">
-            {loadedShare
-              ? `Wczytany plik: ${loadedShare.fileName}`
-              : 'Wybierz plik udziału klucza (.json)'}
-          </span>
-          <span className="share-dropzone__hint">
-            Wczytaj plik .json pobrany podczas ceremonii kluczy.
-          </span>
-          <input
-            id={`share-file-${referendum.id}`}
-            type="file"
-            accept=".json,application/json"
-            className="visually-hidden"
-            onChange={handleFileChange}
-          />
-        </label>
+      {!shareSubmitted ? (
+        <form className="stack" noValidate onSubmit={handleSubmit}>
+          <label className="share-dropzone" htmlFor={`share-file-${referendum.id}`}>
+            <span className="share-dropzone__title">
+              {loadedShare
+                ? `Wczytany plik: ${loadedShare.fileName}`
+                : 'Wybierz plik udziału klucza (.json)'}
+            </span>
+            <span className="share-dropzone__hint">
+              Wczytaj plik .json pobrany podczas ceremonii kluczy.
+            </span>
+            <input
+              id={`share-file-${referendum.id}`}
+              type="file"
+              accept=".json,application/json"
+              className="visually-hidden"
+              onChange={handleFileChange}
+            />
+          </label>
 
-        <div className="row row--end">
-          <button
-            type="submit"
-            className="btn btn--primary"
-            disabled={submitting || !loadedShare}
-          >
-            {submitting ? 'Przekazywanie…' : 'Przekaż udział do liczenia'}
-          </button>
-        </div>
-      </form>
+          <div className="row row--end">
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={submitting || !loadedShare}
+            >
+              {submitting ? 'Przekazywanie…' : 'Przekaż udział do liczenia'}
+            </button>
+          </div>
+        </form>
+      ) : null}
     </article>
   )
 }

@@ -110,7 +110,7 @@ button:disabled {
   display: none !important;
 }
 
-.visually-hidden:where(:not(:focus-within, :active)) {
+.visually-hidden {
   position: absolute !important;
   clip-path: inset(50%) !important;
   overflow: hidden !important;
@@ -1108,6 +1108,23 @@ button:disabled {
   gap: 12px;
 }
 
+.disclosure--subtle {
+  background: transparent;
+  border-color: var(--border-row);
+}
+
+.disclosure--subtle > summary {
+  min-height: 40px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-subtle);
+}
+
+.disclosure--subtle > summary:hover {
+  color: var(--ink-secondary);
+}
+
 /* Compact inline <details> inside table cells */
 .cell-details > summary {
   list-style: none;
@@ -1363,6 +1380,37 @@ dialog.modal[open] {
   font-size: 15px;
   font-weight: 500;
   color: var(--ink-primary);
+}
+
+.code-box--with-copy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.code-copy-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.code-copy-btn:hover {
+  background: var(--neutral-bg);
+  color: var(--ink-primary);
+}
+
+.code-copy-btn--copied {
+  color: var(--ok-fg);
 }
 
 /* ===== Progress Bars (Results) ===== */

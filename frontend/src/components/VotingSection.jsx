@@ -150,6 +150,20 @@ function CopyIcon() {
   )
 }
 
+function CopyCheckIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M3 8.5l3 3 7-7"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export default function VotingSection({ referendum, onReferendumUpdated }) {
   const { user, isAuthenticated, hasRole, login, getValidAccessToken } = useAuth()
   const isVoter = hasRole('VOTER')
@@ -815,27 +829,32 @@ export default function VotingSection({ referendum, onReferendumUpdated }) {
 
           <div className="stack stack--sm">
             <span className="field__label">Kod potwierdzenia</span>
-            <p className="code-box code-box--dashed">
-              {tabReceipt?.commitmentHex ?? '—'}
-            </p>
+            <div className="code-box code-box--dashed code-box--with-copy">
+              <span>{tabReceipt?.commitmentHex ?? '—'}</span>
+              <button
+                type="button"
+                className={`code-copy-btn${copyStatus.copied ? ' code-copy-btn--copied' : ''}`}
+                onClick={handleCopyCommitment}
+                aria-label={
+                  copyStatus.copied
+                    ? 'Skopiowano kod potwierdzenia'
+                    : 'Kopiuj kod potwierdzenia'
+                }
+                title={copyStatus.copied ? 'Skopiowano' : 'Kopiuj kod'}
+              >
+                {copyStatus.copied ? <CopyCheckIcon /> : <CopyIcon />}
+              </button>
+            </div>
           </div>
 
-          <div className="row">
+          <div>
             <button
               type="button"
               className="btn btn--primary"
               onClick={handleDownloadReceipt}
             >
               <DownloadIcon />
-              Pobierz plik potwierdzenia (.json)
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              onClick={handleCopyCommitment}
-            >
-              <CopyIcon />
-              <span>{copyStatus.copied ? 'Skopiowano' : 'Kopiuj kod'}</span>
+              Pobierz plik potwierdzenia
             </button>
           </div>
 

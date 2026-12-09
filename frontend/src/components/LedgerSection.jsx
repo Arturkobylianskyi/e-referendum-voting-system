@@ -29,8 +29,8 @@ export default function LedgerSection({ referendum, highlightedBlockIndex }) {
     <>
       <div className="row row--between">
         <p className="muted ledger-intro">
-          Każdy wpis (od bloku <code className="mono">#0</code>) reprezentuje
-          jedną anonimową kartę zapisaną w publicznym łańcuchu bloków.
+          Każdy wpis reprezentuje jedną anonimową kartę zapisaną w publicznym
+          łańcuchu bloków.
         </p>
         <Link
           to={`/verify?id=${referendum.id}`}
@@ -144,10 +144,8 @@ export default function LedgerSection({ referendum, highlightedBlockIndex }) {
         </div>
       )}
 
-      <details className="disclosure">
-        <summary>
-          Dane kryptograficzne dla audytorów (klucze publiczne referendum)
-        </summary>
+      <details className="disclosure disclosure--subtle">
+        <summary>Dane kryptograficzne dla audytorów</summary>
         <div className="disclosure__body">
           <div className="stack stack--sm">
             <span className="field__label">

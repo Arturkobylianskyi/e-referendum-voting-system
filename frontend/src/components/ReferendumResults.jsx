@@ -71,20 +71,16 @@ export default function ReferendumResults({ referendum, isCommission }) {
     return (
       <div className="card card--lg">
         <div className="row row--between">
-          <h2 className="section-title">
-            Głosowanie zamknięte — oczekiwanie na odszyfrowanie
-          </h2>
+          <h2 className="section-title">Głosowanie zamknięte</h2>
           <span className="pill pill--closed tabular">
             Wgrane udziały: {submitted} z {threshold}
           </span>
         </div>
 
         <p className="muted note-inline">
-          Urna została zamknięta ({sealedCount}{' '}
-          {sealedCount === 1 ? 'zaszyfrowana karta' : 'zaszyfrowanych kart'} w
-          rejestrze). Wyniki zostaną obliczone i opublikowane automatycznie po
-          przekazaniu co najmniej {threshold} zweryfikowanych udziałów klucza
-          przez komisję.
+          Głosowanie zostało zakończone (oddano {sealedCount}{' '}
+          {formatVotesLabel(sealedCount)}). Trwa liczenie głosów przez komisję —
+          wyniki pojawią się tutaj po jego zakończeniu.
         </p>
 
         <div
