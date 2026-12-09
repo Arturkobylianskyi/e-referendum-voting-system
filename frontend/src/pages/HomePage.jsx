@@ -401,11 +401,15 @@ export default function HomePage() {
                   const answerCount = Array.isArray(ref.allowedAnswers)
                     ? ref.allowedAnswers.length
                     : 0
+                  const isInactive = ref.status !== 'OPEN'
                   const hasAlreadyVoted =
                     ref.status === 'OPEN' && Boolean(effectiveVotedIds?.has(ref.id))
 
                   return (
-                    <article key={ref.id} className="card ref-card">
+                    <article
+                      key={ref.id}
+                      className={`card ref-card${isInactive ? ' ref-card--inactive' : ''}`}
+                    >
                       <div className="ref-card__layout">
                         <div className="ref-card__main">
                           <div className="ref-card__head">

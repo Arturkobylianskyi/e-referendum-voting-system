@@ -203,10 +203,8 @@ export default function ReferendumResults({ referendum, isCommission }) {
       </div>
 
       {referendum.revealedTallyPrivateKeyPem ? (
-        <details className="disclosure">
-          <summary>
-            Opublikowany klucz prywatny liczenia (dla zewnętrznego audytu)
-          </summary>
+        <details className="disclosure disclosure--subtle">
+          <summary>Opublikowany klucz prywatny liczenia</summary>
           <div className="disclosure__body">
             <p className="muted note-inline">
               Po odtworzeniu klucza przez komisję (Shamir{' '}

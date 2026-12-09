@@ -65,180 +65,19 @@ function DownloadIcon() {
   )
 }
 
-function CopyIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect
-        x="6"
-        y="6"
-        width="9"
-        height="9"
-        rx="1.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M12 6V4.5A1.5 1.5 0 0010.5 3h-6A1.5 1.5 0 003 4.5v6A1.5 1.5 0 004.5 12H6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-    </svg>
-  )
-}
-
-function ClaimedShareBox({ entry, onDismiss, onMarkDownloaded }) {
-  const { claim, title, downloaded } = entry
-  const [copyMessage, setCopyMessage] = useState('')
-  const filename = buildShareFilename(claim.referendumId, claim.shareIndex)
-
-  function handleDownload() {
-    const payload = buildSharePayload(claim)
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    onMarkDownloaded(claim.referendumId)
-  }
-
-  async function handleCopyShareValue() {
-    try {
-      await navigator.clipboard.writeText(claim.shareValue)
-      setCopyMessage('Skopiowano wartość udziału (shareValue) do schowka.')
-    } catch {
-      setCopyMessage('Zaznacz i skopiuj wartość udziału ręcznie z ramki poniżej.')
-    }
-  }
-
-  return (
-    <section
-      className="card card--lg share-claim-card"
-      aria-label={`Pobrany udział klucza dla referendum #${claim.referendumId}`}
-    >
-      <div className="row row--between">
-        <div className="stack stack--sm">
-          <div className="row ref-header__pills">
-            <span className="pill pill--ok">
-              Pobrano udział #{claim.shareIndex}
-            </span>
-            <span className="pill pill--neutral tabular">
-              Pobrane udziały: {claim.claimedShares} z {claim.totalShares}
-            </span>
-          </div>
-          <h2 className="section-title">
-            Udział klucza dla referendum #{claim.referendumId} — {title}
-          </h2>
-        </div>
-
-        {downloaded ? (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => onDismiss(claim.referendumId)}
-          >
-            Ukryj kartę
-          </button>
-        ) : null}
-      </div>
-
-      <div className="callout callout--warn" role="alert">
-        <WarnIcon />
-        <div className="callout__body">
-          <p className="callout__title">
-            Zapisz swój udział teraz — serwer już go trwale usunął
-          </p>
-          <p className="callout__text">
-            Serwer wykasował wartość tego udziału z bazy danych w momencie
-            pobrania. Ponowne jego uzyskanie jest niemożliwe.
-          </p>
-          <ul className="share-warning-list">
-            <li>
-              Zapisz plik <code className="mono">{filename}</code> w bezpiecznym
-              miejscu (najlepiej na nośniku offline).
-            </li>
-            <li>
-              Nie udostępniaj tego pliku innym członkom komisji ani osobom
-              trzecim.
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      {claim.status === 'OPEN' ? (
-        <div className="callout callout--ok" role="status">
-          <div className="callout__body">
-            <p className="callout__title">
-              Ceremonia kluczy zakończona — głosowanie zostało otwarte
-            </p>
-            <p className="callout__text">
-              Wszyscy członkowie komisji pobrali swoje udziały (
-              {claim.claimedShares} z {claim.totalShares}). Referendum przeszło
-              w stan <code className="mono">OPEN</code>.{' '}
-              <Link to={`/referendums/${claim.referendumId}`}>
-                Przejdź do strony referendum →
-              </Link>
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="row">
-        <button
-          type="button"
-          className={`btn btn--lg ${downloaded ? 'btn--secondary' : 'btn--primary'}`}
-          onClick={handleDownload}
-        >
-          <DownloadIcon />
-          {downloaded
-            ? `Pobierz ponownie (${filename})`
-            : `Pobierz plik udziału (${filename})`}
-        </button>
-        <button
-          type="button"
-          className="btn btn--secondary"
-          onClick={handleCopyShareValue}
-        >
-          <CopyIcon />
-          Kopiuj shareValue
-        </button>
-      </div>
-
-      {copyMessage ? (
-        <p role="status" className="receipt-status">
-          {copyMessage}
-        </p>
-      ) : null}
-
-      <div className="kpi-grid">
-        <div className="kpi-box kpi-box--compact">
-          <span className="kpi-box__label">shareIndex</span>
-          <span className="kpi-box__value">#{claim.shareIndex}</span>
-        </div>
-        <div className="kpi-box kpi-box--compact">
-          <span className="kpi-box__label">ID referendum</span>
-          <span className="kpi-box__value">#{claim.referendumId}</span>
-        </div>
-      </div>
-
-      <div className="stack stack--sm">
-        <span className="field__label">shareValue (hex)</span>
-        <p className="code-box code-box--dashed">{claim.shareValue}</p>
-      </div>
-
-      <div className="stack stack--sm">
-        <span className="field__label">
-          tallyPublicKeyFingerprint (SHA-256)
-        </span>
-        <p className="code-box">{claim.tallyPublicKeyFingerprint}</p>
-      </div>
-    </section>
-  )
+function downloadShareFile(claim) {
+  const payload = buildSharePayload(claim)
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: 'application/json',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = buildShareFilename(claim.referendumId, claim.shareIndex)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function SubmitShareCard({
@@ -543,7 +382,7 @@ export default function CommissionPage() {
 
   const [claimingId, setClaimingId] = useState(null)
   const [claimFeedbackById, setClaimFeedbackById] = useState({})
-  const [claimedShares, setClaimedShares] = useState([])
+  const [claimedByRefId, setClaimedByRefId] = useState({})
   const [talliedAnnouncements, setTalliedAnnouncements] = useState([])
 
   useEffect(() => {
@@ -667,10 +506,10 @@ export default function CommissionPage() {
       }
 
       const claim = await claimKeyShare(referendum.id, token)
-      setClaimedShares((prev) => [
-        { claim, title: referendum.title, downloaded: false },
-        ...prev.filter((item) => item.claim.referendumId !== claim.referendumId),
-      ])
+      setClaimedByRefId((prev) => ({
+        ...prev,
+        [claim.referendumId]: { claim, title: referendum.title },
+      }))
       triggerReload()
     } catch (err) {
       const kind = classifyCommissionError(err)
@@ -718,22 +557,6 @@ export default function CommissionPage() {
     } finally {
       setClaimingId(null)
     }
-  }
-
-  function handleMarkDownloaded(referendumId) {
-    setClaimedShares((prev) =>
-      prev.map((item) =>
-        item.claim.referendumId === referendumId
-          ? { ...item, downloaded: true }
-          : item,
-      ),
-    )
-  }
-
-  function handleDismissClaimed(referendumId) {
-    setClaimedShares((prev) =>
-      prev.filter((item) => item.claim.referendumId !== referendumId),
-    )
   }
 
   function handleShareSubmitted(referendum, response) {
@@ -806,14 +629,40 @@ export default function CommissionPage() {
         </section>
       ))}
 
-      {claimedShares.map((entry) => (
-        <ClaimedShareBox
-          key={entry.claim.referendumId}
-          entry={entry}
-          onMarkDownloaded={handleMarkDownloaded}
-          onDismiss={handleDismissClaimed}
-        />
-      ))}
+      {/* Keep a compact download prompt if the final share immediately opened polls */}
+      {Object.values(claimedByRefId)
+        .filter(
+          (entry) =>
+            !grouped.keyCeremony.some(
+              (ref) => ref.id === entry.claim.referendumId,
+            ),
+        )
+        .map((entry) => (
+          <section
+            key={entry.claim.referendumId}
+            className="callout callout--ok"
+            role="status"
+          >
+            <div className="callout__body">
+              <p className="callout__title">
+                Głosowanie dla „{entry.title}” zostało otwarte
+              </p>
+              <p className="callout__text">
+                Zapisz swój plik udziału teraz — serwer usunął już jego kopię.
+              </p>
+              <div className="verify-ledger-action">
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => downloadShareFile(entry.claim)}
+                >
+                  <DownloadIcon />
+                  Pobierz plik udziału
+                </button>
+              </div>
+            </div>
+          </section>
+        ))}
 
       {listState.status === 'loading' ? (
         <section
@@ -869,6 +718,7 @@ export default function CommissionPage() {
                   const total = ref.tallySharesTotal
                   const pct = total > 0 ? Math.min(100, (claimed / total) * 100) : 0
                   const fb = claimFeedbackById[ref.id]
+                  const claimedEntry = claimedByRefId[ref.id]
 
                   return (
                     <article
@@ -926,7 +776,7 @@ export default function CommissionPage() {
                             <p className="callout__text">{fb.text}</p>
                           </div>
                         </div>
-                      ) : prog?.memberClaimed ? (
+                      ) : !claimedEntry && prog?.memberClaimed ? (
                         <div className="callout callout--ok" role="status">
                           <div className="callout__body">
                             <p className="callout__title">
@@ -940,7 +790,24 @@ export default function CommissionPage() {
                         </div>
                       ) : null}
 
-                      {!prog?.memberClaimed ? (
+                      {claimedEntry ? (
+                        <div className="row row--between">
+                          <span className="subtle admin-form-note">
+                            Zapisz plik teraz — serwer usunął już kopię tego
+                            udziału.
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn--primary"
+                            onClick={() =>
+                              downloadShareFile(claimedEntry.claim)
+                            }
+                          >
+                            <DownloadIcon />
+                            Pobierz plik udziału
+                          </button>
+                        </div>
+                      ) : !prog?.memberClaimed ? (
                         <div className="row row--between">
                           <span className="subtle admin-form-note">
                             Udział jest wydawany jednorazowo i natychmiast

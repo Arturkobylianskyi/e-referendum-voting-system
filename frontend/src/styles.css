@@ -537,6 +537,17 @@ button:disabled {
   padding: 20px 24px;
 }
 
+.ref-card--inactive {
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-dashed);
+}
+
+.ref-card--inactive .card-title,
+.ref-card--inactive .ref-card__question,
+.ref-card--inactive .ref-card__meta {
+  color: var(--ink-subtle);
+}
+
 .ref-card__layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1852,14 +1863,6 @@ dialog.modal[open] {
   min-height: 18px;
 }
 
-.kpi-box--compact {
-  padding: 12px 14px;
-}
-
-.kpi-box--compact .kpi-box__value {
-  font-size: 20px;
-}
-
 .modal__head-group {
   gap: 12px;
 }
@@ -2067,19 +2070,6 @@ dialog.modal[open] {
 .share-dropzone__hint {
   font-size: 13px;
   color: var(--ink-subtle);
-}
-
-.share-claim-card {
-  border-color: var(--warn-border);
-}
-
-.share-warning-list {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
 }
 
 /* ===== About Page ===== */

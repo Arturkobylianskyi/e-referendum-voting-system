@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import {
   ANSWER_MAX_CHARS,
   ANSWER_MAX_COUNT,
-  ANSWER_MIN_COUNT,
   mapServerValidationDetails,
   QUESTION_MAX_CHARS,
   TITLE_MAX_CHARS,
@@ -522,15 +521,14 @@ export default function AdminPage() {
                 )
               }}
             />
-            <div
-              id="title-error"
-              className={`error-msg${titleError ? ' error-msg--visible' : ''}`}
-            >
-              <span role="img" aria-label="Błąd">
-                !
-              </span>
-              <span>{titleError}</span>
-            </div>
+            {titleError ? (
+              <div id="title-error" className="error-msg error-msg--visible">
+                <span role="img" aria-label="Błąd">
+                  !
+                </span>
+                <span>{titleError}</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="field">
@@ -566,30 +564,31 @@ export default function AdminPage() {
                 )
               }}
             />
-            <div
-              id="question-error"
-              className={`error-msg${questionError ? ' error-msg--visible' : ''}`}
-            >
-              <span role="img" aria-label="Błąd">
-                !
-              </span>
-              <span>{questionError}</span>
-            </div>
+            {questionError ? (
+              <div id="question-error" className="error-msg error-msg--visible">
+                <span role="img" aria-label="Błąd">
+                  !
+                </span>
+                <span>{questionError}</span>
+              </div>
+            ) : null}
           </div>
 
-          <fieldset className="stack stack--sm vote-fieldset">
+          <fieldset
+            className="stack stack--sm vote-fieldset"
+            aria-labelledby="answers-legend"
+          >
             <div className="field__head">
-              <legend className="field__label">
-                Warianty odpowiedzi ({answers.length} / {ANSWER_MAX_COUNT})
+              <span id="answers-legend" className="field__label">
+                Warianty odpowiedzi
                 <span className="field__required" aria-hidden="true">
                   *
                 </span>
-              </legend>
+              </span>
+              <span className="field__counter">
+                {answers.length} / {ANSWER_MAX_COUNT}
+              </span>
             </div>
-            <p className="field__hint" id="answers-hint">
-              Od {ANSWER_MIN_COUNT} do {ANSWER_MAX_COUNT} unikalnych wariantów
-              (bez znaku dwukropka <code className="mono">:</code>).
-            </p>
 
             {answersGeneralError ? (
               <div
@@ -606,6 +605,7 @@ export default function AdminPage() {
             <div className="stack stack--sm">
               {answers.map((item, idx) => {
                 const errText = answerErrors[idx]
+                const showErrorText = Boolean(errText && item.value.trim())
                 const errId = `ans-err-${item.id}`
                 const placeholder = `Wariant odpowiedzi ${idx + 1}`
                 return (
@@ -626,9 +626,7 @@ export default function AdminPage() {
                         placeholder={placeholder}
                         aria-label={placeholder}
                         aria-invalid={errText ? 'true' : 'false'}
-                        aria-describedby={
-                          errText ? `answers-hint ${errId}` : 'answers-hint'
-                        }
+                        aria-describedby={showErrorText ? errId : undefined}
                         value={item.value}
                         onChange={(e) =>
                           handleAnswerChange(idx, e.target.value)
@@ -653,15 +651,14 @@ export default function AdminPage() {
                         <RemoveIcon />
                       </button>
                     </div>
-                    <div
-                      id={errId}
-                      className={`error-msg${errText ? ' error-msg--visible' : ''}`}
-                    >
-                      <span role="img" aria-label="Błąd">
-                        !
-                      </span>
-                      <span>{errText}</span>
-                    </div>
+                    {showErrorText ? (
+                      <div id={errId} className="error-msg error-msg--visible">
+                        <span role="img" aria-label="Błąd">
+                          !
+                        </span>
+                        <span>{errText}</span>
+                      </div>
+                    ) : null}
                   </div>
                 )
               })}
@@ -845,10 +842,9 @@ export default function AdminPage() {
             <div className="callout__body">
               <p className="callout__text">
                 <strong>Operacja jest nieodwracalna.</strong> Urna zostanie
-                zamrożona (<code className="mono">OPEN → CLOSED</code>), klucz
-                podpisujący administratora zostanie trwale usunięty, a głosy
-                pozostaną zaszyfrowane do momentu przekazania wymaganych
-                udziałów klucza przez komisję.
+                zamrożona, klucz podpisujący administratora zostanie trwale
+                usunięty, a głosy pozostaną zaszyfrowane do momentu przekazania
+                wymaganych udziałów klucza przez komisję.
               </p>
             </div>
           </div>
