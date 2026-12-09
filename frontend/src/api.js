@@ -105,6 +105,15 @@ export function claimKeyShare(id, accessToken) {
   })
 }
 
+// 5b. GET /api/referendums/{id}/shares/status (ROLE_COMMISSION)
+export function getKeyShareStatus(id, accessToken, { signal } = {}) {
+  return request(`/${encodeId(id)}/shares/status`, {
+    accessToken,
+    requireAuth: true,
+    signal,
+  })
+}
+
 // 6a. GET /api/referendums/{id}/authorization (ROLE_VOTER)
 export function getVoterAuthorizationStatus(id, accessToken, { signal } = {}) {
   return request(`/${encodeId(id)}/authorization`, {

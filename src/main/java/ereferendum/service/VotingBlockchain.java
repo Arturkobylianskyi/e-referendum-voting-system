@@ -7,6 +7,7 @@ import ereferendum.crypto.ShamirSecretSharing;
 import ereferendum.crypto.VoteCommitment;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.KeyShareClaimResponse;
+import ereferendum.dto.KeyShareStatusResponse;
 import ereferendum.dto.KeyShareSubmitResponse;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.dto.ReferendumKeysResponse;
@@ -161,6 +162,19 @@ public class VotingBlockchain {
                 referendum.getTallySharesTotal(),
                 referendum.getStatus()
         );
+    }
+
+    // Returns whether the authenticated commission member already claimed and/or submitted a key share
+    public KeyShareStatusResponse getMemberShareStatus(Long referendumId, String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new SecurityException("Rejected: Member ID cannot be blank");
+        }
+        if (!referendumRepository.existsById(referendumId)) {
+            throw new NoSuchElementException("Referendum not found: " + referendumId);
+        }
+        return shareRepository.findByReferendumIdAndMemberId(referendumId, memberId)
+                .map(share -> new KeyShareStatusResponse(share.isClaimed(), share.isSubmitted()))
+                .orElse(new KeyShareStatusResponse(false, false));
     }
 
     // Ensures the referendum has at least two unique, non-blank answers and trims whitespace

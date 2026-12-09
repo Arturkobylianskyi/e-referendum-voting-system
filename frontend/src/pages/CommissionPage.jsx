@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   claimKeyShare,
+  getKeyShareStatus,
   getReferendumDetails,
   listReferendums,
   submitKeyShare,
@@ -255,10 +256,14 @@ function SubmitShareCard({
   const submittedCount = progress?.submittedShares ?? 0
   const threshold = referendum.tallyThreshold
   const pct = threshold > 0 ? Math.min(100, (submittedCount / threshold) * 100) : 0
+  const alreadySubmitted = shareSubmitted || Boolean(progress?.memberSubmitted)
+  const notShareHolder = Boolean(
+    progress?.memberStatusLoaded && !progress.memberClaimed,
+  )
 
   function handleFileChange(event) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+    const input = event.target
+    const file = input.files?.[0]
     if (!file) return
 
     const reader = new FileReader()
@@ -301,6 +306,7 @@ function SubmitShareCard({
       })
     }
     reader.readAsText(file)
+    input.value = ''
   }
 
   async function handleSubmit(event) {
@@ -465,9 +471,33 @@ function SubmitShareCard({
             <p className="callout__text">{feedback.text}</p>
           </div>
         </div>
+      ) : alreadySubmitted ? (
+        <div className="callout callout--ok" role="status">
+          <div className="callout__body">
+            <p className="callout__title">Twój udział został już przekazany</p>
+            <p className="callout__text">
+              Przekazano {submittedCount} z {threshold} wymaganych udziałów.
+              Wyniki zostaną odszyfrowane automatycznie po osiągnięciu progu.
+            </p>
+          </div>
+        </div>
+      ) : notShareHolder ? (
+        <div className="callout callout--neutral" role="status">
+          <div className="callout__body">
+            <p className="callout__title">
+              Brak przypisanego udziału dla tego konta
+            </p>
+            <p className="callout__text">
+              Twoje konto nie pobierało udziału klucza podczas ceremonii dla
+              tego referendum.
+            </p>
+          </div>
+        </div>
       ) : null}
 
-      {!shareSubmitted ? (
+      {!progress ? (
+        <p className="subtle note-inline">Sprawdzanie statusu udziału…</p>
+      ) : !alreadySubmitted && !notShareHolder ? (
         <form className="stack" noValidate onSubmit={handleSubmit}>
           <label className="share-dropzone" htmlFor={`share-file-${referendum.id}`}>
             <span className="share-dropzone__title">
@@ -526,28 +556,43 @@ export default function CommissionPage() {
         setReferendums(items)
         setListState({ status: 'ready', error: null })
 
-        // Load exact claimedShares / submittedShares for actionable commission tasks
+        // Load exact claimedShares / submittedShares and per-member status for actionable commission tasks
         const actionable = items.filter(
           (r) => r.status === 'KEY_CEREMONY' || r.status === 'CLOSED',
         )
         if (actionable.length === 0) return
 
+        const token = await getValidAccessToken()
+        if (controller.signal.aborted) return
+
         const results = await Promise.allSettled(
-          actionable.map((ref) =>
-            getReferendumDetails(ref.id, { signal: controller.signal }),
-          ),
+          actionable.map(async (ref) => {
+            const [details, shareStatus] = await Promise.all([
+              getReferendumDetails(ref.id, { signal: controller.signal }),
+              token
+                ? getKeyShareStatus(ref.id, token, {
+                    signal: controller.signal,
+                  }).catch(() => null)
+                : Promise.resolve(null),
+            ])
+            return { details, shareStatus }
+          }),
         )
         if (controller.signal.aborted) return
 
         const nextProgress = {}
         results.forEach((res) => {
-          if (res.status === 'fulfilled' && res.value) {
-            nextProgress[res.value.id] = {
-              claimedShares: res.value.claimedShares,
-              submittedShares: res.value.submittedShares,
-              ballotCount: Array.isArray(res.value.blocks)
-                ? res.value.blocks.length
+          if (res.status === 'fulfilled' && res.value?.details) {
+            const { details, shareStatus } = res.value
+            nextProgress[details.id] = {
+              claimedShares: details.claimedShares,
+              submittedShares: details.submittedShares,
+              ballotCount: Array.isArray(details.blocks)
+                ? details.blocks.length
                 : 0,
+              memberStatusLoaded: Boolean(shareStatus),
+              memberClaimed: Boolean(shareStatus?.claimed),
+              memberSubmitted: Boolean(shareStatus?.submitted),
             }
           }
         })
@@ -565,7 +610,7 @@ export default function CommissionPage() {
       })
 
     return () => controller.abort()
-  }, [isCommission, reloadCount])
+  }, [isCommission, reloadCount, getValidAccessToken])
 
   const grouped = useMemo(() => {
     const keyCeremony = []
@@ -881,24 +926,38 @@ export default function CommissionPage() {
                             <p className="callout__text">{fb.text}</p>
                           </div>
                         </div>
+                      ) : prog?.memberClaimed ? (
+                        <div className="callout callout--ok" role="status">
+                          <div className="callout__body">
+                            <p className="callout__title">
+                              Twój udział został już pobrany
+                            </p>
+                            <p className="callout__text">
+                              Oczekiwanie na pobranie pozostałych udziałów przez
+                              innych członków komisji ({claimed} z {total}).
+                            </p>
+                          </div>
+                        </div>
                       ) : null}
 
-                      <div className="row row--between">
-                        <span className="subtle admin-form-note">
-                          Udział jest wydawany jednorazowo i natychmiast
-                          usuwany z bazy serwera.
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn--primary"
-                          disabled={claimingId === ref.id}
-                          onClick={() => handleClaimShare(ref)}
-                        >
-                          {claimingId === ref.id
-                            ? 'Pobieranie udziału…'
-                            : 'Pobierz swój udział klucza'}
-                        </button>
-                      </div>
+                      {!prog?.memberClaimed ? (
+                        <div className="row row--between">
+                          <span className="subtle admin-form-note">
+                            Udział jest wydawany jednorazowo i natychmiast
+                            usuwany z bazy serwera.
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn--primary"
+                            disabled={!prog || claimingId === ref.id}
+                            onClick={() => handleClaimShare(ref)}
+                          >
+                            {claimingId === ref.id
+                              ? 'Pobieranie udziału…'
+                              : 'Pobierz swój udział klucza'}
+                          </button>
+                        </div>
+                      ) : null}
                     </article>
                   )
                 })}

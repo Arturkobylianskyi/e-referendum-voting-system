@@ -39,6 +39,7 @@ public class SecurityConfig {
             auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
             auth.requestMatchers(HttpMethod.POST, "/api/referendums").hasRole("ADMIN");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/close").hasRole("ADMIN");
+            auth.requestMatchers(HttpMethod.GET, "/api/referendums/*/shares/status").hasRole("COMMISSION");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/shares/claim").hasRole("COMMISSION");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/shares/submit").hasRole("COMMISSION");
             auth.requestMatchers(HttpMethod.POST, "/api/referendums/*/authorize").hasRole("VOTER");

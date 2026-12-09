@@ -64,6 +64,15 @@ public class ReferendumController {
         );
     }
 
+    // Commission: check whether the authenticated member already claimed and/or submitted a key share
+    @GetMapping("/{id}/shares/status")
+    @Operation(summary = "Check whether the authenticated commission member already claimed or submitted a key share (COMMISSION)")
+    @SecurityRequirement(name = "bearerAuth")
+    public KeyShareStatusResponse getKeyShareStatus(@PathVariable Long id, Principal principal) {
+        String memberId = (principal != null) ? principal.getName() : null;
+        return blockchain.getMemberShareStatus(id, memberId);
+    }
+
     // Commission: claim a Shamir key share during KEY_CEREMONY (opens polls once all N shares are claimed)
     @PostMapping("/{id}/shares/claim")
     @Operation(summary = "Claim a threshold decryption key share during the key ceremony (COMMISSION)")

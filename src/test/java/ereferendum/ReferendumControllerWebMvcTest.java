@@ -5,6 +5,7 @@ import ereferendum.controller.ReferendumController;
 import ereferendum.crypto.RsaKeys;
 import ereferendum.dto.BlockDto;
 import ereferendum.dto.KeyShareClaimResponse;
+import ereferendum.dto.KeyShareStatusResponse;
 import ereferendum.dto.KeyShareSubmitResponse;
 import ereferendum.dto.ReferendumDetailsResponse;
 import ereferendum.dto.ReferendumKeysResponse;
@@ -560,5 +561,33 @@ class ReferendumControllerWebMvcTest {
                         .header("Authorization", "Bearer voter-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorized").value(true));
+    }
+
+    @Test
+    void shouldReturnKeyShareStatusForCommissionRoleOnly() throws Exception {
+        mockJwt("commission-token", "commission-1", "COMMISSION");
+        mockJwt("voter-token", "voter-1", "VOTER");
+        mockJwt("admin-token", "admin-1", "ADMIN");
+        when(blockchain.getMemberShareStatus(1L, "commission-1"))
+                .thenReturn(new KeyShareStatusResponse(true, true));
+
+        mockMvc.perform(get("/api/referendums/1/shares/status"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/referendums/1/shares/status")
+                        .header("Authorization", "Bearer voter-token"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/referendums/1/shares/status")
+                        .header("Authorization", "Bearer admin-token"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/referendums/1/shares/status")
+                        .header("Authorization", "Bearer commission-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.claimed").value(true))
+                .andExpect(jsonPath("$.submitted").value(true));
+
+        verify(blockchain).getMemberShareStatus(1L, "commission-1");
     }
 }

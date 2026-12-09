@@ -4,6 +4,7 @@ import {
   ApiError,
   authorizeBallot,
   createReferendum,
+  getKeyShareStatus,
   getVoterAuthorizationStatus,
   listReferendums,
   submitBallot,
@@ -76,6 +77,17 @@ describe('api client', () => {
     const authStatus = await getVoterAuthorizationStatus(5, 'jwt-abc')
     assert.deepEqual(authStatus, { authorized: true })
     assert.equal(capturedAuth, 'GET /api/referendums/5/authorization Bearer jwt-abc')
+
+    globalThis.fetch = async (url, init) => {
+      capturedAuth = `${init.method} ${url} ${init.headers.Authorization}`
+      return new Response(JSON.stringify({ claimed: true, submitted: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    const shareStatus = await getKeyShareStatus(5, 'jwt-comm')
+    assert.deepEqual(shareStatus, { claimed: true, submitted: false })
+    assert.equal(capturedAuth, 'GET /api/referendums/5/shares/status Bearer jwt-comm')
 
     await assert.rejects(
       () => createReferendum({ title: 'T', question: 'Q', allowedAnswers: ['A', 'B'] }, null),
